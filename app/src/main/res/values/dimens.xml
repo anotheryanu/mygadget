@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing -->
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_sm">8dp</dimen>
+    <dimen name="space_md">12dp</dimen>
+    <dimen name="space_lg">16dp</dimen>
+    <dimen name="space_xl">20dp</dimen>
+    <dimen name="space_2xl">24dp</dimen>
+    <dimen name="space_3xl">32dp</dimen>
+
+    <!-- Corner Radius -->
+    <dimen name="radius_sm">8dp</dimen>
+    <dimen name="radius_md">12dp</dimen>
+    <dimen name="radius_lg">16dp</dimen>
+    <dimen name="radius_xl">20dp</dimen>
+
+    <!-- Elevation & Stroke -->
+    <dimen name="elevation_card">1dp</dimen>
+    <dimen name="elevation_raised">3dp</dimen>
+    <dimen name="stroke_thin">1dp</dimen>
+
+    <!-- Component Sizes -->
+    <dimen name="button_height">52dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="avatar_size_lg">84dp</dimen>
+    <dimen name="product_image_card_height">148dp</dimen>
+
+    <!-- Typography -->
+    <dimen name="text_display">26sp</dimen>
+    <dimen name="text_headline">22sp</dimen>
+    <dimen name="text_title">18sp</dimen>
+    <dimen name="text_subtitle">15sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_caption">12sp</dimen>
+</resources>

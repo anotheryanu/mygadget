@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Harus sama persis dengan $allowedCategories di api/products/store.php -->
+    <string-array name="product_categories">
+        <item>Semua Kategori</item>
+        <item>Smartphone</item>
+        <item>Laptop</item>
+        <item>Tablet</item>
+        <item>Smartwatch</item>
+        <item>Headphone</item>
+        <item>Earbuds</item>
+        <item>Aksesoris</item>
+    </string-array>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="104dp"
+    android:height="104dp"
+    android:viewportWidth="104"
+    android:viewportHeight="104">
+    <!-- Decorative soft translucent backdrop circles -->
+    <path
+        android:fillColor="#22FFFFFF"
+        android:pathData="M56,52m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0" />
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M56,52m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0" />
+    <!-- Modern wireless headphone silhouette -->
+    <path
+        android:fillColor="#FF172554"
+        android:pathData="M56,22c-16.57,0 -30,13.43 -30,30v16c0,5.52 4.48,10 10,10h4c2.21,0 4,-1.79 4,-4V54c0,-2.21 -1.79,-4 -4,-4h-6v-1c0,-12.15 9.85,-22 22,-22s22,9.85 22,22v1h-6c-2.21,0 -4,1.79 -4,4v20c0,2.21 1.79,4 4,4h4c5.52,0 10,-4.48 10,-10V52C86,35.43 72.57,22 56,22z" />
+    <!-- Subtle inner metallic highlight on earcups -->
+    <path
+        android:fillColor="#FF3B82F6"
+        android:pathData="M34,54h5v20h-5c-2.21,0 -4,-1.79 -4,-4V58c0,-2.21 1.79,-4 4,-4z" />
+    <path
+        android:fillColor="#FF3B82F6"
+        android:pathData="M73,54h5c2.21,0 4,1.79 4,4v12c0,2.21 -1.79,4 -4,4h-5V54z" />
+    <!-- Headband inner cushion highlight -->
+    <path
+        android:fillColor="#44FFFFFF"
+        android:pathData="M56,25c-11.5,0 -21.2,7.8 -24.1,18.4c2.9,-9.2 11.5,-15.9 21.7,-15.9h4.8c10.2,0 18.8,6.7 21.7,15.9C77.2,32.8 67.5,25 56,25z" />
+</vector>

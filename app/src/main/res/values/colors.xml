@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palet Utama Design System MyGadget -->
+    <color name="primary_navy">#1E3A8A</color>
+    <color name="primary_navy_dark">#172554</color>
+    <color name="primary_blue">#3B82F6</color>
+    <color name="light_blue">#EFF6FF</color>
+    <color name="light_blue_border">#BFDBFE</color>
+
+    <color name="bg_app">#F8FAFC</color>
+    <color name="surface_white">#FFFFFF</color>
+    <color name="surface_white_translucent">#EEFFFFFF</color>
+    <color name="surface_subtle">#F1F5F9</color>
+    <color name="white_alpha_20">#33FFFFFF</color>
+
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="text_hint">#94A3B8</color>
+
+    <color name="border_default">#E2E8F0</color>
+
+    <color name="status_success">#22C55E</color>
+    <color name="status_success_bg">#DCFCE7</color>
+    <color name="status_success_text">#15803D</color>
+
+    <color name="status_error">#EF4444</color>
+    <color name="status_error_bg">#FEE2E2</color>
+    <color name="status_error_text">#B91C1C</color>
+
+    <color name="status_warning">#F59E0B</color>
+    <color name="status_warning_bg">#FEF3C7</color>
+    <color name="status_warning_text">#B45309</color>
+
+    <!-- Alias kompatibilitas -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="navy_blue">@color/primary_navy</color>
+    <color name="blue">@color/primary_blue</color>
+    <color name="bg_white">@color/surface_white</color>
+    <color name="bg_soft">@color/bg_app</color>
+    <color name="text_muted">@color/text_secondary</color>
+</resources>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyGadget</string>
+    <string name="app_tagline">Your Gadget, Our Priority</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_product">Katalog</string>
+    <string name="nav_favorite">Favorit</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Auth -->
+    <string name="login_title">MyGadget</string>
+    <string name="login_subtitle">Masuk ke akun Anda</string>
+    <string name="login_button">Login</string>
+    <string name="login_no_account">Belum punya akun? Daftar di sini</string>
+    <string name="register_title">Daftar Akun Baru</string>
+    <string name="register_subtitle">Daftar Akun Baru</string>
+    <string name="register_button">Daftar</string>
+    <string name="register_have_account">Sudah punya akun? Login</string>
+
+    <!-- Common Hints & Labels -->
+    <string name="hint_name">Nama Lengkap</string>
+    <string name="hint_email">Email</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_confirm_password">Konfirmasi Password</string>
+    <string name="action_back">Kembali</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_delete">Hapus</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_logout">Logout</string>
+
+    <!-- Home & Catalog -->
+    <string name="home_greeting_default">Halo, Pengguna</string>
+    <string name="home_search_hint">Cari gadget, laptop, brand...</string>
+    <string name="home_banner_title">Upgrade Your Tech\nwith MyGadget</string>
+    <string name="home_banner_cta">Belanja Sekarang →</string>
+    <string name="home_banner_subtitle">Temukan spesifikasi lengkap dan harga terbaru di katalog MyGadget.</string>
+    <string name="home_section_categories">Kategori</string>
+    <string name="home_section_latest">Produk Terbaru</string>
+    <string name="home_see_all">Lihat Semua &gt;</string>
+    <string name="catalog_title">Katalog Gadget</string>
+    <string name="catalog_subtitle">Cari dan filter gadget sesuai kebutuhanmu.</string>
+
+    <!-- Favorite & Profile -->
+    <string name="favorite_title">Favorit</string>
+    <string name="favorite_subtitle">Koleksi gadget pilihanmu.</string>
+    <string name="favorite_empty">Belum ada produk favorit.\nJelajahi katalog dan tandai gadget yang kamu sukai.</string>
+    <string name="profile_title">Profil Saya</string>
+    <string name="profile_edit">Edit Profil</string>
+    <string name="profile_about">Tentang Aplikasi</string>
+    <string name="profile_admin_panel">Panel Admin</string>
+
+    <!-- Admin -->
+    <string name="admin_panel_title">Admin Panel</string>
+    <string name="admin_panel_subtitle">Kelola katalog produk dan akun pengguna MyGadget.</string>
+    <string name="admin_manage_products">Kelola Produk</string>
+    <string name="admin_manage_products_desc">Tambah, perbarui, dan hapus katalog gadget beserta spesifikasi.</string>
+    <string name="admin_manage_users">Kelola User</string>
+    <string name="admin_manage_users_desc">Lihat daftar pengguna, ubah role, dan kelola akses akun.</string>
+    <string name="admin_view_catalog">Lihat Katalog User</string>
+</resources>

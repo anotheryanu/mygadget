@@ -1,0 +1,24 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Mode gelap dinonaktifkan sementara agar tampilan konsisten dengan desain light MyGadget -->
+    <style name="Base.Theme.MyGadget" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary_navy</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/light_blue</item>
+        <item name="colorOnPrimaryContainer">@color/primary_navy</item>
+        <item name="colorSecondary">@color/primary_blue</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:colorBackground">@color/bg_app</item>
+        <item name="colorSurface">@color/surface_white</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/border_default</item>
+        <item name="colorError">@color/status_error</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.MyGadget.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MyGadget.Medium</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:statusBarColor">@color/primary_navy</item>
+        <item name="android:navigationBarColor">@color/surface_white</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg_app</item>
+    </style>
+</resources>
