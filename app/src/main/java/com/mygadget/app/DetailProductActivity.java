@@ -1,0 +1,529 @@
+package com.mygadget.app;
+
+import android.content.res.ColorStateList;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import com.bumptech.glide.Glide;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.mygadget.app.adapters.ProductAdapter;
+import com.mygadget.app.api.ApiClient;
+import com.mygadget.app.api.ApiService;
+import com.mygadget.app.utils.ApiUtils;
+import com.mygadget.app.utils.InsetsHelper;
+import com.mygadget.app.utils.TokenManager;
+
+import java.text.NumberFormat;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import okhttp3.ResponseBody;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+public class DetailProductActivity extends AppCompatActivity {
+
+    private static final int FAVORITES_CHECK_LIMIT = 100;
+
+    private ImageView imgDetail;
+    private ImageButton btnTopFavorite;
+    private TextView tvCategory, tvName, tvBrand, tvPrice, tvStock, tvDesc, tvSpecs, tvDetailError;
+    private LinearLayout layoutSpecs;
+    private View layoutDetailError;
+    private MaterialButton btnFavorite;
+    private ProgressBar progressDetail;
+
+    private TokenManager tokenManager;
+    private ApiService apiService;
+
+    private int productId;
+    private int favoriteId = 0;
+    private boolean isFavorite = false;
+    private boolean isCheckingFavorite = false;
+    private boolean isTogglingFavorite = false;
+
+    private Call<ResponseBody> detailCall;
+    private Call<ResponseBody> favoriteCheckCall;
+    private Call<ResponseBody> favoriteActionCall;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_detail_product);
+
+        MaterialToolbar toolbar = findViewById(R.id.toolbarDetail);
+        toolbar.setNavigationOnClickListener(v -> finish());
+        InsetsHelper.setDarkStatusBarIcons(this, true);
+        InsetsHelper.applyToolbarStatusBarInset(toolbar);
+        InsetsHelper.applyBottomNavBarInset(findViewById(R.id.layoutDetailBottomBar));
+
+        imgDetail = findViewById(R.id.imgDetail);
+        btnTopFavorite = findViewById(R.id.btnTopFavorite);
+        tvCategory = findViewById(R.id.tvDetailCategory);
+        tvName = findViewById(R.id.tvDetailName);
+        tvBrand = findViewById(R.id.tvDetailBrand);
+        tvPrice = findViewById(R.id.tvDetailPrice);
+        tvStock = findViewById(R.id.tvDetailStock);
+        tvDesc = findViewById(R.id.tvDetailDesc);
+        tvSpecs = findViewById(R.id.tvDetailSpecs);
+        layoutSpecs = findViewById(R.id.layoutDetailSpecs);
+        layoutDetailError = findViewById(R.id.layoutDetailError);
+        tvDetailError = findViewById(R.id.tvDetailError);
+        btnFavorite = findViewById(R.id.btnAddFavorite);
+        progressDetail = findViewById(R.id.progressDetail);
+
+        tokenManager = new TokenManager(this);
+        apiService = ApiClient.getClient(tokenManager).create(ApiService.class);
+
+        productId = getIntent().getIntExtra("product_id", 0);
+        int hintedFavoriteId = getIntent().getIntExtra(ProductAdapter.KEY_FAVORITE_ID, 0);
+        if (hintedFavoriteId > 0) {
+            favoriteId = hintedFavoriteId;
+            isFavorite = true;
+        }
+
+        btnFavorite.setOnClickListener(v -> toggleFavorite());
+        if (btnTopFavorite != null) {
+            btnTopFavorite.setOnClickListener(v -> toggleFavorite());
+        }
+        View btnRetry = findViewById(R.id.btnDetailRetry);
+        if (btnRetry != null) {
+            btnRetry.setOnClickListener(v -> {
+                if (productId > 0) {
+                    loadProductDetail(productId);
+                    checkFavoriteStatus(1);
+                }
+            });
+        }
+        updateFavoriteButtonUi();
+
+        if (productId > 0) {
+            loadProductDetail(productId);
+            checkFavoriteStatus(1);
+        } else {
+            Toast.makeText(this, "ID Produk tidak valid", Toast.LENGTH_SHORT).show();
+            finish();
+        }
+    }
+
+    // ---------------- TOGGLE FAVORIT ----------------
+
+    private void checkFavoriteStatus(int page) {
+        if (!tokenManager.isLoggedIn()) {
+            isCheckingFavorite = false;
+            updateFavoriteButtonUi();
+            return;
+        }
+
+        if (page == 1) {
+            isCheckingFavorite = true;
+            updateFavoriteButtonUi();
+        }
+
+        if (favoriteCheckCall != null) {
+            favoriteCheckCall.cancel();
+        }
+        favoriteCheckCall = apiService.getFavorites(page, FAVORITES_CHECK_LIMIT);
+        favoriteCheckCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        Map<String, Object> result = ApiUtils.readJson(response.body());
+                        if (result != null && result.get("data") instanceof List) {
+                            List<?> items = (List<?>) result.get("data");
+                            for (Object obj : items) {
+                                if (!(obj instanceof Map)) continue;
+                                Map<String, Object> fav = (Map<String, Object>) obj;
+                                int favProductId = ApiUtils.getInt(fav, "product_id");
+                                if (favProductId <= 0 && fav.get("product") instanceof Map) {
+                                    favProductId = ApiUtils.getInt((Map<String, Object>) fav.get("product"), "id");
+                                }
+                                if (favProductId == productId) {
+                                    int id = ApiUtils.getInt(fav, "id");
+                                    if (id <= 0) id = ApiUtils.getInt(fav, ProductAdapter.KEY_FAVORITE_ID);
+                                    favoriteId = id;
+                                    isFavorite = id > 0;
+                                    isCheckingFavorite = false;
+                                    updateFavoriteButtonUi();
+                                    return;
+                                }
+                            }
+
+                            int totalPages = 1;
+                            if (result.get("meta") instanceof Map) {
+                                totalPages = ApiUtils.getInt((Map<String, Object>) result.get("meta"), "total_pages");
+                            }
+                            if (page < totalPages) {
+                                checkFavoriteStatus(page + 1);
+                                return;
+                            }
+                        }
+
+                        favoriteId = 0;
+                        isFavorite = false;
+                    } catch (Exception e) {
+                        if (BuildConfig.DEBUG) {
+                            Log.d("DETAIL_API", "Cek favorit gagal parsing: " + e.getMessage());
+                        }
+                    }
+                }
+
+                isCheckingFavorite = false;
+                updateFavoriteButtonUi();
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isCheckingFavorite = false;
+                updateFavoriteButtonUi();
+            }
+        });
+    }
+
+    private void toggleFavorite() {
+        if (isCheckingFavorite || isTogglingFavorite) return;
+        if (!tokenManager.isLoggedIn()) {
+            Toast.makeText(this, "Silakan login untuk mengelola favorit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (isFavorite && favoriteId > 0) {
+            removeFromFavorite(favoriteId);
+        } else {
+            addToFavorite();
+        }
+    }
+
+    private void addToFavorite() {
+        isTogglingFavorite = true;
+        updateFavoriteButtonUi();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("product_id", productId);
+
+        if (favoriteActionCall != null) {
+            favoriteActionCall.cancel();
+        }
+        favoriteActionCall = apiService.addFavorite(body);
+        favoriteActionCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isTogglingFavorite = false;
+
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful()) {
+                    int createdFavId = 0;
+                    if (response.body() != null) {
+                        try {
+                            Map<String, Object> result = ApiUtils.readJson(response.body());
+                            if (result != null && result.get("data") instanceof Map) {
+                                createdFavId = ApiUtils.getInt((Map<String, Object>) result.get("data"), "id");
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    isFavorite = true;
+                    favoriteId = createdFavId;
+                    updateFavoriteButtonUi();
+                    Toast.makeText(DetailProductActivity.this, "Berhasil ditambahkan ke Favorit", Toast.LENGTH_SHORT).show();
+                    if (favoriteId <= 0) {
+                        checkFavoriteStatus(1);
+                    }
+                } else if (response.code() == 409) {
+                    isFavorite = true;
+                    updateFavoriteButtonUi();
+                    Toast.makeText(DetailProductActivity.this, "Produk sudah ada di Favorit", Toast.LENGTH_SHORT).show();
+                    checkFavoriteStatus(1);
+                } else {
+                    updateFavoriteButtonUi();
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    Toast.makeText(DetailProductActivity.this,
+                            ApiUtils.errorMessage(error, "Gagal menambahkan ke favorit (HTTP " + response.code() + ")"),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isTogglingFavorite = false;
+                updateFavoriteButtonUi();
+                Toast.makeText(DetailProductActivity.this, "Koneksi gagal, coba lagi", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void removeFromFavorite(int targetFavoriteId) {
+        isTogglingFavorite = true;
+        updateFavoriteButtonUi();
+
+        if (favoriteActionCall != null) {
+            favoriteActionCall.cancel();
+        }
+        favoriteActionCall = apiService.removeFavorite(targetFavoriteId);
+        favoriteActionCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isTogglingFavorite = false;
+
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() || response.code() == 404) {
+                    favoriteId = 0;
+                    isFavorite = false;
+                    updateFavoriteButtonUi();
+                    Toast.makeText(DetailProductActivity.this, "Berhasil dihapus dari Favorit", Toast.LENGTH_SHORT).show();
+                } else {
+                    updateFavoriteButtonUi();
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    Toast.makeText(DetailProductActivity.this,
+                            ApiUtils.errorMessage(error, "Gagal menghapus favorit (HTTP " + response.code() + ")"),
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isTogglingFavorite = false;
+                updateFavoriteButtonUi();
+                Toast.makeText(DetailProductActivity.this, "Koneksi gagal, favorit belum terhapus", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void updateFavoriteButtonUi() {
+        if (btnFavorite == null) return;
+
+        boolean busy = isCheckingFavorite || isTogglingFavorite;
+        btnFavorite.setEnabled(!busy);
+        if (btnTopFavorite != null) {
+            btnTopFavorite.setEnabled(!busy);
+            btnTopFavorite.setAlpha(busy ? 0.5f : 1.0f);
+            btnTopFavorite.setImageResource(
+                    isFavorite ? R.drawable.ic_favorite_filled : R.drawable.ic_favorite_border);
+        }
+
+        if (isTogglingFavorite) {
+            btnFavorite.setText(isFavorite ? "Menghapus..." : "Menyimpan...");
+            return;
+        }
+
+        if (isFavorite) {
+            btnFavorite.setText("Hapus dari Favorit");
+            btnFavorite.setIconResource(R.drawable.ic_favorite_filled);
+            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.status_error)));
+        } else {
+            btnFavorite.setText("Tambah ke Favorit");
+            btnFavorite.setIconResource(R.drawable.ic_favorite_border);
+            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.primary_navy)));
+        }
+        btnFavorite.setIconTint(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.white)));
+    }
+
+    // ---------------- MUAT DETAIL PRODUK ----------------
+
+    private void loadProductDetail(int id) {
+        if (layoutDetailError != null) {
+            layoutDetailError.setVisibility(View.GONE);
+        }
+        if (progressDetail != null) {
+            progressDetail.setVisibility(View.VISIBLE);
+        }
+
+        if (detailCall != null) {
+            detailCall.cancel();
+        }
+        detailCall = apiService.getProductDetail(id);
+        detailCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDetail != null) {
+                    progressDetail.setVisibility(View.GONE);
+                }
+
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        Map<String, Object> responseMap = ApiUtils.readJson(response.body());
+                        if (BuildConfig.DEBUG) {
+                            Log.d("DETAIL_API", "Detail produk dimuat untuk id=" + id);
+                        }
+
+                        if (responseMap != null && responseMap.get("data") instanceof Map) {
+                            Map<String, Object> data = (Map<String, Object>) responseMap.get("data");
+
+                            String category = ApiUtils.getString(data, "category", "Gadget");
+                            String name = ApiUtils.getString(data, "name", "-");
+                            String brand = ApiUtils.getString(data, "brand", "-");
+                            String desc = ApiUtils.getString(data, "description", "-");
+                            if (desc.trim().isEmpty()) desc = "-";
+                            String imageUrl = ApiUtils.getString(data, "image_url", "");
+
+                            long price = ApiUtils.getLong(data, "price");
+                            int stock = ApiUtils.getInt(data, "stock");
+
+                            tvCategory.setText(category.isEmpty() ? "Gadget" : category);
+                            tvName.setText(name);
+                            tvBrand.setText(brand);
+                            tvDesc.setText(desc);
+
+                            if (stock > 0) {
+                                tvStock.setText("Stok Tersedia (" + stock + ")");
+                                tvStock.setBackgroundResource(R.drawable.bg_badge_success);
+                                tvStock.setTextColor(ContextCompat.getColor(DetailProductActivity.this, R.color.status_success_text));
+                            } else {
+                                tvStock.setText("Stok Habis");
+                                tvStock.setBackgroundResource(R.drawable.bg_badge_error);
+                                tvStock.setTextColor(ContextCompat.getColor(DetailProductActivity.this, R.color.status_error_text));
+                            }
+
+                            Locale localeID = Locale.forLanguageTag("id-ID");
+                            NumberFormat formatRupiah = NumberFormat.getCurrencyInstance(localeID);
+                            tvPrice.setText(formatRupiah.format(price).replace(",00", ""));
+
+                            bindSpecifications(data.get("specifications"));
+
+                            if (!imageUrl.isEmpty() && !isFinishing() && !isDestroyed()) {
+                                Glide.with(DetailProductActivity.this)
+                                        .load(imageUrl)
+                                        .placeholder(R.drawable.ic_image_placeholder)
+                                        .error(R.drawable.ic_image_placeholder)
+                                        .into(imgDetail);
+                            }
+                        } else {
+                            showDetailError("Format data produk tidak dikenali.");
+                        }
+                    } catch (Exception e) {
+                        if (BuildConfig.DEBUG) {
+                            Log.e("DETAIL_API", "Gagal memuat detail: " + e.getMessage());
+                        }
+                        showDetailError("Terjadi kendala saat membaca detail produk.");
+                    }
+                } else {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error, "Gagal memuat detail (HTTP " + response.code() + ")");
+                    showDetailError(msg);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDetail != null) {
+                    progressDetail.setVisibility(View.GONE);
+                }
+                showDetailError("Koneksi gagal, periksa jaringan Anda lalu coba lagi.");
+            }
+        });
+    }
+
+    private void showDetailError(String message) {
+        if (tvDetailError != null) tvDetailError.setText(message);
+        if (layoutDetailError != null) layoutDetailError.setVisibility(View.VISIBLE);
+    }
+
+    private void bindSpecifications(Object specsObj) {
+        if (layoutSpecs != null) {
+            layoutSpecs.removeAllViews();
+        }
+        if (specsObj instanceof Map && !((Map<?, ?>) specsObj).isEmpty() && layoutSpecs != null) {
+            Map<?, ?> specs = (Map<?, ?>) specsObj;
+            LayoutInflater inflater = LayoutInflater.from(this);
+            int rowCount = 0;
+            for (Map.Entry<?, ?> entry : specs.entrySet()) {
+                if (entry.getKey() == null) continue;
+                String key = entry.getKey().toString().trim();
+                if (key.isEmpty()) continue;
+                Object valObj = entry.getValue();
+                String val = valObj != null && !valObj.toString().trim().isEmpty()
+                        ? valObj.toString().trim()
+                        : "-";
+
+                View row = inflater.inflate(R.layout.item_spec_row, layoutSpecs, false);
+                ImageView icon = row.findViewById(R.id.imgSpecIcon);
+                TextView tvKey = row.findViewById(R.id.tvSpecKey);
+                TextView tvVal = row.findViewById(R.id.tvSpecValue);
+
+                icon.setImageResource(resolveSpecIcon(key));
+                tvKey.setText(key);
+                tvVal.setText(val);
+                layoutSpecs.addView(row);
+                rowCount++;
+            }
+            if (rowCount > 0) {
+                layoutSpecs.setVisibility(View.VISIBLE);
+                tvSpecs.setVisibility(View.GONE);
+                return;
+            }
+        }
+        if (layoutSpecs != null) layoutSpecs.setVisibility(View.GONE);
+        tvSpecs.setText("-");
+        tvSpecs.setVisibility(View.VISIBLE);
+    }
+
+    private int resolveSpecIcon(String key) {
+        String k = key.toLowerCase(Locale.ROOT);
+        if (k.contains("ram") || k.contains("cpu") || k.contains("chip") || k.contains("proc")) {
+            return R.drawable.ic_spec_chip;
+        }
+        if (k.contains("stor") || k.contains("rom") || k.contains("mem") || k.contains("ssd") || k.contains("kapasitas")) {
+            return R.drawable.ic_spec_storage;
+        }
+        if (k.contains("kam") || k.contains("cam")) {
+            return R.drawable.ic_spec_camera;
+        }
+        if (k.contains("bat") || k.contains("daya") || k.contains("charg")) {
+            return R.drawable.ic_spec_battery;
+        }
+        if (k.contains("layar") || k.contains("disp") || k.contains("screen")) {
+            return R.drawable.ic_spec_display;
+        }
+        return R.drawable.ic_spec_info;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (detailCall != null) {
+            detailCall.cancel();
+            detailCall = null;
+        }
+        if (favoriteCheckCall != null) {
+            favoriteCheckCall.cancel();
+            favoriteCheckCall = null;
+        }
+        if (favoriteActionCall != null) {
+            favoriteActionCall.cancel();
+            favoriteActionCall = null;
+        }
+        super.onDestroy();
+    }
+}
