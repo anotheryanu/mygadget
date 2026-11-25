@@ -1,0 +1,12 @@
+# File sensitif, cadangan, dan cache
+*.sql
+*.env
+.env.*
+*.log
+*.bak
+__pycache__/
+
+# Konfigurasi rahasia & folder upload backend
+backend/uploads/
+backend/config/database.php
+backend/config/jwt.php
