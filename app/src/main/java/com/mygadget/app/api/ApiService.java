@@ -1,0 +1,118 @@
+package com.mygadget.app.api;
+
+import com.mygadget.app.models.LoginRequest;
+import java.util.Map; // <-- Ini import yang tadi hilang
+import okhttp3.MultipartBody;
+import okhttp3.ResponseBody;
+import retrofit2.Call;
+import retrofit2.http.Body;
+import retrofit2.http.DELETE;
+import retrofit2.http.GET;
+import retrofit2.http.Headers;
+import retrofit2.http.Multipart;
+import retrofit2.http.POST;
+import retrofit2.http.PUT;
+import retrofit2.http.Part;
+import retrofit2.http.Path;
+import retrofit2.http.Query;
+
+public interface ApiService {
+
+    @Headers({
+            "Content-Type: application/json",
+            "Accept: application/json"
+    })
+    @POST("api/login")
+    Call<ResponseBody> login(@Body LoginRequest request);
+
+    /** Registrasi akun baru. Body: name, email, password, password_confirmation. */
+    @Headers({
+            "Content-Type: application/json",
+            "Accept: application/json"
+    })
+    @POST("api/register")
+    Call<ResponseBody> register(@Body Map<String, Object> body);
+
+    @GET("api/products")
+    Call<ResponseBody> getProducts();
+
+    /** Daftar produk berhalaman untuk Home (page mulai dari 1, limit maks. 100). */
+    @GET("api/products")
+    Call<ResponseBody> getProducts(@Query("page") int page,
+                                   @Query("limit") int limit);
+
+    /**
+     * Katalog: pencarian + filter kategori.
+     * Parameter yang bernilai null otomatis dihilangkan oleh Retrofit,
+     * jadi backend menerima query string bersih (mis. hanya ?category=Laptop).
+     */
+    @GET("api/products")
+    Call<ResponseBody> getProducts(@Query("search") String search,
+                                   @Query("category") String category,
+                                   @Query("limit") int limit);
+
+    @GET("api/products/{id}")
+    Call<ResponseBody> getProductDetail(@Path("id") int id);
+
+    @GET("api/favorites")
+    Call<ResponseBody> getFavorites();
+
+    /** Daftar favorit berhalaman (page mulai dari 1, limit maks. 100). */
+    @GET("api/favorites")
+    Call<ResponseBody> getFavorites(@Query("page") int page,
+                                    @Query("limit") int limit);
+
+    @Headers({"Content-Type: application/json"})
+    @POST("api/favorites")
+    Call<ResponseBody> addFavorite(@Body Map<String, Object> body);
+
+    @DELETE("api/favorites/{id}")
+    Call<ResponseBody> removeFavorite(@Path("id") int favoriteId);
+
+    @GET("api/profile")
+    Call<ResponseBody> getProfile();
+
+    /** Perbarui profil pengguna (name, email). */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/profile")
+    Call<ResponseBody> updateProfile(@Body Map<String, Object> body);
+
+    // ================= ADMIN: CRUD PRODUK =================
+
+    /** Tambah produk baru (admin). Body: name, category, brand, price, stock, image_url, description, specifications. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @POST("api/products")
+    Call<ResponseBody> createProduct(@Body Map<String, Object> body);
+
+    /** Edit produk (admin). Endpoint membaca id dari path. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/products/{id}")
+    Call<ResponseBody> updateProduct(@Path("id") int id, @Body Map<String, Object> body);
+
+    /** Hapus produk (admin). */
+    @DELETE("api/products/{id}")
+    Call<ResponseBody> deleteProduct(@Path("id") int id);
+
+    /** Upload gambar produk (admin, multipart field "image"). */
+    @Multipart
+    @POST("api/uploads")
+    Call<ResponseBody> uploadProductImage(@Part MultipartBody.Part image);
+
+    // ================= ADMIN: KELOLA USER =================
+
+    /** Daftar user berhalaman + pencarian & filter role (admin). */
+    @GET("api/users")
+    Call<ResponseBody> getUsers(@Query("page") int page,
+                                @Query("limit") int limit,
+                                @Query("search") String search,
+                                @Query("role") String role);
+
+    /** Ubah role user (admin). Body: {"role": "admin" | "user"}. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/users/{id}/role")
+    Call<ResponseBody> updateUserRole(@Path("id") int userId, @Body Map<String, Object> body);
+
+    /** Hapus user (admin). */
+    @DELETE("api/users/{id}")
+    Call<ResponseBody> deleteUser(@Path("id") int userId);
+}
