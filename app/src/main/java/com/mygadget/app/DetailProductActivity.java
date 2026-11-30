@@ -1,5 +1,6 @@
 package com.mygadget.app;
 
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.util.Log;
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat;
 import com.bumptech.glide.Glide;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.snackbar.Snackbar;
 import com.mygadget.app.adapters.ProductAdapter;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
@@ -26,7 +28,6 @@ import com.mygadget.app.utils.ApiUtils;
 import com.mygadget.app.utils.InsetsHelper;
 import com.mygadget.app.utils.TokenManager;
 
-import java.text.NumberFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,13 +47,19 @@ public class DetailProductActivity extends AppCompatActivity {
     private TextView tvCategory, tvName, tvBrand, tvPrice, tvStock, tvDesc, tvSpecs, tvDetailError;
     private LinearLayout layoutSpecs;
     private View layoutDetailError;
+    private View layoutDetailBottomBar;
     private MaterialButton btnFavorite;
+    private MaterialButton btnAddToCart;
     private ProgressBar progressDetail;
+    private Snackbar activeSnackbar;
 
     private TokenManager tokenManager;
     private ApiService apiService;
 
     private int productId;
+    private int productStock = 0;
+    private boolean isProductLoaded = false;
+    private boolean isAddingToCart = false;
     private int favoriteId = 0;
     private boolean isFavorite = false;
     private boolean isCheckingFavorite = false;
@@ -61,6 +68,7 @@ public class DetailProductActivity extends AppCompatActivity {
     private Call<ResponseBody> detailCall;
     private Call<ResponseBody> favoriteCheckCall;
     private Call<ResponseBody> favoriteActionCall;
+    private Call<ResponseBody> cartActionCall;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,8 +92,10 @@ public class DetailProductActivity extends AppCompatActivity {
         tvSpecs = findViewById(R.id.tvDetailSpecs);
         layoutSpecs = findViewById(R.id.layoutDetailSpecs);
         layoutDetailError = findViewById(R.id.layoutDetailError);
+        layoutDetailBottomBar = findViewById(R.id.layoutDetailBottomBar);
         tvDetailError = findViewById(R.id.tvDetailError);
         btnFavorite = findViewById(R.id.btnAddFavorite);
+        btnAddToCart = findViewById(R.id.btnAddToCart);
         progressDetail = findViewById(R.id.progressDetail);
 
         tokenManager = new TokenManager(this);
@@ -99,6 +109,9 @@ public class DetailProductActivity extends AppCompatActivity {
         }
 
         btnFavorite.setOnClickListener(v -> toggleFavorite());
+        if (btnAddToCart != null) {
+            btnAddToCart.setOnClickListener(v -> addToCart());
+        }
         if (btnTopFavorite != null) {
             btnTopFavorite.setOnClickListener(v -> toggleFavorite());
         }
@@ -112,6 +125,7 @@ public class DetailProductActivity extends AppCompatActivity {
             });
         }
         updateFavoriteButtonUi();
+        updateAddToCartButtonUi();
 
         if (productId > 0) {
             loadProductDetail(productId);
@@ -321,6 +335,7 @@ public class DetailProductActivity extends AppCompatActivity {
 
         boolean busy = isCheckingFavorite || isTogglingFavorite;
         btnFavorite.setEnabled(!busy);
+        btnFavorite.setAlpha(busy ? 0.5f : 1.0f);
         if (btnTopFavorite != null) {
             btnTopFavorite.setEnabled(!busy);
             btnTopFavorite.setAlpha(busy ? 0.5f : 1.0f);
@@ -328,23 +343,133 @@ public class DetailProductActivity extends AppCompatActivity {
                     isFavorite ? R.drawable.ic_favorite_filled : R.drawable.ic_favorite_border);
         }
 
-        if (isTogglingFavorite) {
-            btnFavorite.setText(isFavorite ? "Menghapus..." : "Menyimpan...");
+        if (isFavorite) {
+            btnFavorite.setContentDescription("Hapus dari Favorit");
+            btnFavorite.setIconResource(R.drawable.ic_favorite_filled);
+            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.status_error_bg)));
+            btnFavorite.setStrokeColor(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.status_error)));
+            btnFavorite.setIconTint(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.status_error)));
+        } else {
+            btnFavorite.setContentDescription("Tambah ke Favorit");
+            btnFavorite.setIconResource(R.drawable.ic_favorite_border);
+            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.surface_white)));
+            btnFavorite.setStrokeColor(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.primary_navy)));
+            btnFavorite.setIconTint(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.primary_navy)));
+        }
+    }
+
+    // ---------------- TAMBAH KE KERANJANG ----------------
+
+    private void updateAddToCartButtonUi() {
+        if (btnAddToCart == null) return;
+
+        if (isAddingToCart) {
+            btnAddToCart.setEnabled(false);
+            btnAddToCart.setText(R.string.cart_adding);
             return;
         }
 
-        if (isFavorite) {
-            btnFavorite.setText("Hapus dari Favorit");
-            btnFavorite.setIconResource(R.drawable.ic_favorite_filled);
-            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.status_error)));
-        } else {
-            btnFavorite.setText("Tambah ke Favorit");
-            btnFavorite.setIconResource(R.drawable.ic_favorite_border);
-            btnFavorite.setBackgroundTintList(ColorStateList.valueOf(
-                    ContextCompat.getColor(this, R.color.primary_navy)));
+        if (!isProductLoaded) {
+            btnAddToCart.setEnabled(false);
+            btnAddToCart.setText(R.string.cart_add_to_cart);
+            return;
         }
-        btnFavorite.setIconTint(ColorStateList.valueOf(ContextCompat.getColor(this, R.color.white)));
+
+        if (productStock <= 0) {
+            btnAddToCart.setEnabled(false);
+            btnAddToCart.setText(R.string.cart_stock_out);
+            btnAddToCart.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.border_default)));
+            btnAddToCart.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            btnAddToCart.setIconTint(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.text_secondary)));
+        } else {
+            btnAddToCart.setEnabled(true);
+            btnAddToCart.setText(R.string.cart_add_to_cart);
+            btnAddToCart.setBackgroundTintList(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.primary_navy)));
+            btnAddToCart.setTextColor(ContextCompat.getColor(this, R.color.white));
+            btnAddToCart.setIconTint(ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.white)));
+        }
+    }
+
+    private void addToCart() {
+        if (isAddingToCart || !isProductLoaded || productStock <= 0 || productId <= 0) return;
+        if (!tokenManager.isLoggedIn()) {
+            Toast.makeText(this, "Silakan login untuk menambahkan ke keranjang", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        isAddingToCart = true;
+        updateAddToCartButtonUi();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("product_id", productId);
+        body.put("quantity", 1);
+
+        if (cartActionCall != null) {
+            cartActionCall.cancel();
+        }
+        cartActionCall = apiService.addToCart(body);
+        cartActionCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isAddingToCart = false;
+                updateAddToCartButtonUi();
+
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful()) {
+                    showCartSnackbar(getString(R.string.cart_added_snackbar), true);
+                } else if (response.code() == 409) {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.getString(error, "message", "Stok produk tidak mencukupi");
+                    showCartSnackbar(msg, false);
+                } else {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error, "Gagal menambahkan ke keranjang (HTTP " + response.code() + ")");
+                    showCartSnackbar(msg, false);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isAddingToCart = false;
+                updateAddToCartButtonUi();
+                showCartSnackbar("Koneksi gagal, coba lagi", false);
+            }
+        });
+    }
+
+    private void showCartSnackbar(String message, boolean withViewCartAction) {
+        if (isFinishing() || isDestroyed()) return;
+        View anchor = findViewById(android.R.id.content);
+        if (anchor == null) return;
+        if (activeSnackbar != null) {
+            activeSnackbar.dismiss();
+            activeSnackbar = null;
+        }
+        activeSnackbar = Snackbar.make(anchor, message, Snackbar.LENGTH_LONG);
+        if (layoutDetailBottomBar != null) {
+            activeSnackbar.setAnchorView(layoutDetailBottomBar);
+        }
+        if (withViewCartAction) {
+            activeSnackbar.setAction(R.string.cart_view_action, v -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    startActivity(new Intent(DetailProductActivity.this, CartActivity.class));
+                }
+            });
+        }
+        activeSnackbar.show();
     }
 
     // ---------------- MUAT DETAIL PRODUK ----------------
@@ -390,6 +515,9 @@ public class DetailProductActivity extends AppCompatActivity {
 
                             long price = ApiUtils.getLong(data, "price");
                             int stock = ApiUtils.getInt(data, "stock");
+                            productStock = stock;
+                            isProductLoaded = true;
+                            updateAddToCartButtonUi();
 
                             tvCategory.setText(category.isEmpty() ? "Gadget" : category);
                             tvName.setText(name);
@@ -406,9 +534,7 @@ public class DetailProductActivity extends AppCompatActivity {
                                 tvStock.setTextColor(ContextCompat.getColor(DetailProductActivity.this, R.color.status_error_text));
                             }
 
-                            Locale localeID = Locale.forLanguageTag("id-ID");
-                            NumberFormat formatRupiah = NumberFormat.getCurrencyInstance(localeID);
-                            tvPrice.setText(formatRupiah.format(price).replace(",00", ""));
+                            tvPrice.setText(ApiUtils.formatRupiah(price));
 
                             bindSpecifications(data.get("specifications"));
 
@@ -523,6 +649,14 @@ public class DetailProductActivity extends AppCompatActivity {
         if (favoriteActionCall != null) {
             favoriteActionCall.cancel();
             favoriteActionCall = null;
+        }
+        if (cartActionCall != null) {
+            cartActionCall.cancel();
+            cartActionCall = null;
+        }
+        if (activeSnackbar != null) {
+            activeSnackbar.dismiss();
+            activeSnackbar = null;
         }
         super.onDestroy();
     }

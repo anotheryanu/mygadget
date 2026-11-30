@@ -115,4 +115,24 @@ public interface ApiService {
     /** Hapus user (admin). */
     @DELETE("api/users/{id}")
     Call<ResponseBody> deleteUser(@Path("id") int userId);
+
+    // ================= KERANJANG BELANJA =================
+
+    /** Ambil daftar keranjang beserta summary (total_items, total_price). */
+    @GET("api/cart")
+    Call<ResponseBody> getCart();
+
+    /** Tambah produk ke keranjang. Body: product_id, quantity. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @POST("api/cart")
+    Call<ResponseBody> addToCart(@Body Map<String, Object> body);
+
+    /** Perbarui jumlah item keranjang. Body: quantity. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/cart/{id}")
+    Call<ResponseBody> updateCartItem(@Path("id") int cartItemId, @Body Map<String, Object> body);
+
+    /** Hapus satu baris item dari keranjang berdasarkan ID baris cart_items. */
+    @DELETE("api/cart/{id}")
+    Call<ResponseBody> deleteCartItem(@Path("id") int cartItemId);
 }

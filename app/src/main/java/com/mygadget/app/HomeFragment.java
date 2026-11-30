@@ -1,6 +1,7 @@
 package com.mygadget.app;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -25,6 +26,7 @@ import com.mygadget.app.adapters.ProductAdapter;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
 import com.mygadget.app.utils.ApiUtils;
+import com.mygadget.app.utils.CartBadgeHelper;
 import com.mygadget.app.utils.InsetsHelper;
 import com.mygadget.app.utils.TokenManager;
 
@@ -53,6 +55,7 @@ public class HomeFragment extends Fragment {
     private enum UiState { LOADING, CONTENT, EMPTY, ERROR }
 
     private TextView tvGreeting;
+    private TextView tvCartBadge;
     private AppBarLayout appBarHome;
     private AppBarLayout.OnOffsetChangedListener appBarOffsetListener;
     private LinearLayout layoutCategories;
@@ -78,6 +81,7 @@ public class HomeFragment extends Fragment {
     private Call<ResponseBody> loadCall;
     private Call<ResponseBody> favoriteSyncCall;
     private Call<ResponseBody> profileCall;
+    private Call<ResponseBody> cartBadgeCall;
 
     private int currentPage = 0;
     private boolean isLoading = false;
@@ -90,6 +94,7 @@ public class HomeFragment extends Fragment {
         InsetsHelper.applyTopStatusBarInset(view.findViewById(R.id.headerHome));
 
         tvGreeting = view.findViewById(R.id.tvHomeGreeting);
+        tvCartBadge = view.findViewById(R.id.tvHomeCartBadge);
         appBarHome = view.findViewById(R.id.appBarHome);
         layoutCategories = view.findViewById(R.id.layoutHomeCategories);
         swipeRefresh = view.findViewById(R.id.swipeRefreshHome);
@@ -111,6 +116,7 @@ public class HomeFragment extends Fragment {
         adapter.setOnFavoriteToggleListener(this::toggleFavoriteFromCard);
         rvProducts.setAdapter(adapter);
 
+        view.findViewById(R.id.btnHomeCart).setOnClickListener(v -> openCart());
         view.findViewById(R.id.btnHomeProfile).setOnClickListener(v -> openProfile());
         view.findViewById(R.id.cardHomeSearch).setOnClickListener(v -> openCatalog(null, null));
         view.findViewById(R.id.bannerHomeCatalog).setOnClickListener(v -> openCatalog(null, null));
@@ -168,6 +174,24 @@ public class HomeFragment extends Fragment {
         InsetsHelper.setDarkStatusBarIcons(getActivity(), false);
         updateGreetingUi();
         syncFavorites();
+        refreshCartBadge();
+    }
+
+    private void openCart() {
+        if (!isAdded()) return;
+        startActivity(new Intent(requireContext(), CartActivity.class));
+    }
+
+    private void refreshCartBadge() {
+        if (cartBadgeCall != null) {
+            cartBadgeCall.cancel();
+        }
+        cartBadgeCall = CartBadgeHelper.refreshBadge(
+                apiService,
+                tokenManager,
+                tvCartBadge,
+                () -> isAdded() && getView() != null
+        );
     }
 
     private void openCatalog(String search, String category) {
@@ -587,6 +611,10 @@ public class HomeFragment extends Fragment {
             profileCall.cancel();
             profileCall = null;
         }
+        if (cartBadgeCall != null) {
+            cartBadgeCall.cancel();
+            cartBadgeCall = null;
+        }
         isLoading = false;
         if (appBarHome != null && appBarOffsetListener != null) {
             appBarHome.removeOnOffsetChangedListener(appBarOffsetListener);
@@ -597,6 +625,7 @@ public class HomeFragment extends Fragment {
         }
         dismissSnackbar();
         tvGreeting = null;
+        tvCartBadge = null;
         appBarHome = null;
         layoutCategories = null;
         swipeRefresh = null;

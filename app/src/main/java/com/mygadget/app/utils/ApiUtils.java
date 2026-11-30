@@ -6,6 +6,8 @@ import com.google.gson.reflect.TypeToken;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.Map;
 
 import okhttp3.ResponseBody;
@@ -91,5 +93,12 @@ public final class ApiUtils {
             }
         }
         return message;
+    }
+
+    /** Format angka ke Rupiah dengan pola yang sama seperti ProductAdapter & DetailProductActivity. */
+    public static String formatRupiah(long amount) {
+        Locale localeID = Locale.forLanguageTag("id-ID");
+        NumberFormat formatRupiah = NumberFormat.getCurrencyInstance(localeID);
+        return formatRupiah.format(amount).replace(",00", "");
     }
 }

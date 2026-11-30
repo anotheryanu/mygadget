@@ -51,6 +51,10 @@
             android:name=".DetailProductActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".CartActivity"
+            android:exported="false" />
+
         <!-- Admin: dashboard, kelola produk, form produk, & kelola user -->
         <activity
             android:name=".AdminDashboardActivity"

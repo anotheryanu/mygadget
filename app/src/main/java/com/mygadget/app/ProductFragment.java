@@ -1,6 +1,7 @@
 package com.mygadget.app;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,6 +32,7 @@ import com.mygadget.app.adapters.ProductAdapter;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
 import com.mygadget.app.utils.ApiUtils;
+import com.mygadget.app.utils.CartBadgeHelper;
 import com.mygadget.app.utils.InsetsHelper;
 import com.mygadget.app.utils.TokenManager;
 
@@ -68,7 +70,7 @@ public class ProductFragment extends Fragment {
     private ChipGroup chipGroupCategories;
     private ProgressBar progressBar;
     private View layoutEmpty;
-    private TextView tvEmptyTitle, tvEmpty, tvResultCount;
+    private TextView tvEmptyTitle, tvEmpty, tvResultCount, tvCartBadge;
     private View btnRetry;
     private Snackbar activeSnackbar;
 
@@ -81,6 +83,7 @@ public class ProductFragment extends Fragment {
     private ApiService apiService;
     private Call<ResponseBody> currentCall;
     private Call<ResponseBody> favoriteSyncCall;
+    private Call<ResponseBody> cartBadgeCall;
 
     private Handler searchHandler;
     private Runnable searchRunnable;
@@ -113,7 +116,12 @@ public class ProductFragment extends Fragment {
         tvEmptyTitle = view.findViewById(R.id.tvCatalogEmptyTitle);
         tvEmpty = view.findViewById(R.id.tvEmpty);
         tvResultCount = view.findViewById(R.id.tvResultCount);
+        tvCartBadge = view.findViewById(R.id.tvCatalogCartBadge);
         btnRetry = view.findViewById(R.id.btnCatalogRetry);
+        View btnCart = view.findViewById(R.id.btnCatalogCart);
+        if (btnCart != null) {
+            btnCart.setOnClickListener(v -> openCart());
+        }
         if (btnRetry != null) {
             btnRetry.setOnClickListener(v -> {
                 syncFavorites();
@@ -161,6 +169,24 @@ public class ProductFragment extends Fragment {
         super.onResume();
         InsetsHelper.setDarkStatusBarIcons(getActivity(), true);
         syncFavorites();
+        refreshCartBadge();
+    }
+
+    private void openCart() {
+        if (!isAdded()) return;
+        startActivity(new Intent(requireContext(), CartActivity.class));
+    }
+
+    private void refreshCartBadge() {
+        if (cartBadgeCall != null) {
+            cartBadgeCall.cancel();
+        }
+        cartBadgeCall = CartBadgeHelper.refreshBadge(
+                apiService,
+                tokenManager,
+                tvCartBadge,
+                () -> isAdded() && getView() != null
+        );
     }
 
     private void setupSearch() {
@@ -515,6 +541,10 @@ public class ProductFragment extends Fragment {
             favoriteSyncCall.cancel();
             favoriteSyncCall = null;
         }
+        if (cartBadgeCall != null) {
+            cartBadgeCall.cancel();
+            cartBadgeCall = null;
+        }
 
         dismissSnackbar();
         swipeRefresh = null;
@@ -526,6 +556,7 @@ public class ProductFragment extends Fragment {
         tvEmptyTitle = null;
         tvEmpty = null;
         tvResultCount = null;
+        tvCartBadge = null;
         btnRetry = null;
     }
 }

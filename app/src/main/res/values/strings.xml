@@ -60,4 +60,28 @@
     <string name="admin_manage_users">Kelola User</string>
     <string name="admin_manage_users_desc">Lihat daftar pengguna, ubah role, dan kelola akses akun.</string>
     <string name="admin_view_catalog">Lihat Katalog User</string>
+
+    <!-- Keranjang Belanja -->
+    <string name="cart_title">Keranjang</string>
+    <string name="cart_empty_title">Keranjang masih kosong</string>
+    <string name="cart_empty_desc">Tambahkan gadget pilihanmu dari katalog untuk mulai berbelanja.</string>
+    <string name="cart_explore_catalog">Jelajahi Katalog</string>
+    <string name="cart_retry">Coba Lagi</string>
+    <string name="cart_total_label">Total</string>
+    <string name="cart_checkout">Checkout</string>
+    <string name="cart_checkout_next_stage">Checkout dikerjakan di tahap berikutnya</string>
+    <string name="cart_add_to_cart">Tambah ke Keranjang</string>
+    <string name="cart_adding">Menambahkan…</string>
+    <string name="cart_added_snackbar">Ditambahkan ke keranjang</string>
+    <string name="cart_view_action">Lihat</string>
+    <string name="cart_stock_out">Stok Habis</string>
+    <string name="cart_stock_remaining">Stok tersisa %1$d</string>
+    <string name="cart_delete_title">Hapus dari Keranjang</string>
+    <string name="cart_delete_message">Yakin ingin menghapus %1$s dari keranjang?</string>
+    <string name="cart_item_deleted">Item dihapus dari keranjang</string>
+    <string name="cart_open_desc">Buka keranjang</string>
+    <string name="cart_decrease_desc">Kurangi jumlah</string>
+    <string name="cart_increase_desc">Tambah jumlah</string>
+    <string name="cart_remove_desc">Hapus item</string>
+    <string name="cart_product_image_desc">Foto produk</string>
 </resources>
