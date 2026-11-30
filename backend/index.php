@@ -23,17 +23,23 @@ $method     = $_SERVER['REQUEST_METHOD'];
 // Routing
 $routes = [
     'POST' => [
-        'api/register'   => 'api/auth/register.php',
-        'api/login'      => 'api/auth/login.php',
-        'api/products'   => 'api/products/store.php',
-        'api/uploads'    => 'api/products/upload.php',
-        'api/favorites'  => 'api/favorites/store.php',
-        'api/cart'       => 'api/cart/store.php',
+        'api/register'           => 'api/auth/register.php',
+        'api/login'              => 'api/auth/login.php',
+        'api/products'           => 'api/products/store.php',
+        'api/uploads'            => 'api/products/upload.php',
+        'api/favorites'          => 'api/favorites/store.php',
+        'api/cart'               => 'api/cart/store.php',
+        'api/orders'                   => 'api/orders/store.php',
+        'api/orders/{id}/pay'          => 'api/orders/pay.php',
+        'api/orders/{id}/cancel'       => 'api/orders/cancel.php',
+        'api/orders/{id}/midtrans'     => 'api/orders/midtrans.php',
+        'api/orders/{id}/payment-sync' => 'api/orders/payment_sync.php',
     ],
     'GET' => [
         'api/products'   => 'api/products/index.php',
         'api/favorites'  => 'api/favorites/index.php',
         'api/cart'       => 'api/cart/index.php',
+        'api/orders'     => 'api/orders/index.php',
         'api/profile'    => 'api/profile/show.php',
         'api/users'      => 'api/users/index.php',
     ],
@@ -53,6 +59,7 @@ $routes = [
 
 // Tambahkan GET dengan parameter {id}
 $routes['GET']['api/products/{id}'] = 'api/products/show.php';
+$routes['GET']['api/orders/{id}']   = 'api/orders/show.php';
 
 $matched = false;
 

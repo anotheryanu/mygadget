@@ -1,5 +1,6 @@
 # File sensitif, cadangan, dan cache
 *.sql
+!backend/migrations/*.sql
 *.env
 .env.*
 *.log
@@ -10,3 +11,4 @@ __pycache__/
 backend/uploads/
 backend/config/database.php
 backend/config/jwt.php
+backend/config/midtrans.php

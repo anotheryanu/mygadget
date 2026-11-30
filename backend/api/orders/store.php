@@ -1,0 +1,196 @@
+<?php
+// api/orders/store.php - POST /api/orders (checkout)
+
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/response.php';
+require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../config/orders.php';
+
+$payload = requireAuth();
+$userId  = (int)$payload['sub'];
+
+$rawBody = file_get_contents('php://input');
+$input   = json_decode($rawBody, true);
+if (!is_array($input) || json_last_error() !== JSON_ERROR_NONE) {
+    sendError('Body JSON tidak valid', ['body' => 'invalid_json'], 400);
+}
+
+$errors = [];
+
+$recipientName = isset($input['recipient_name']) && is_string($input['recipient_name'])
+    ? trim($input['recipient_name'])
+    : '';
+$nameLen = mb_strlen($recipientName, 'UTF-8');
+if ($nameLen < 2 || $nameLen > 100) {
+    $errors['recipient_name'] = 'Nama penerima wajib diisi (2-100 karakter)';
+}
+
+$recipientPhone = isset($input['recipient_phone']) && is_string($input['recipient_phone'])
+    ? trim($input['recipient_phone'])
+    : '';
+$phoneLen = strlen($recipientPhone);
+if ($phoneLen < 8 || $phoneLen > 20 || !preg_match('/^\+?[0-9]+$/', $recipientPhone)) {
+    $errors['recipient_phone'] = 'Nomor telepon tidak valid (angka 8-20 karakter, boleh diawali +)';
+}
+
+$shippingAddress = isset($input['shipping_address']) && is_string($input['shipping_address'])
+    ? trim($input['shipping_address'])
+    : '';
+$addrLen = mb_strlen($shippingAddress, 'UTF-8');
+if ($addrLen < 10 || $addrLen > 500) {
+    $errors['shipping_address'] = 'Alamat pengiriman wajib diisi (10-500 karakter)';
+}
+
+$paymentMethod = isset($input['payment_method']) && is_string($input['payment_method'])
+    ? trim($input['payment_method'])
+    : '';
+if (!in_array($paymentMethod, MG_PAYMENT_METHODS, true)) {
+    $errors['payment_method'] = 'Metode pembayaran tidak valid';
+}
+
+if (!empty($errors)) {
+    sendError('Validasi checkout gagal', $errors, 400);
+}
+
+$inTransaction = false;
+$orderId       = null;
+
+try {
+    $conn->begin_transaction();
+    $inTransaction = true;
+
+    // 1. Ambil seluruh isi keranjang + kunci baris produk urut p.id ASC (mencegah deadlock)
+    $stmt = $conn->prepare(
+        'SELECT c.id AS cart_id, c.product_id, c.quantity,
+                p.name AS product_name, p.price AS unit_price, p.stock, p.image_url
+         FROM cart_items c
+         JOIN products p ON p.id = c.product_id
+         WHERE c.user_id = ?
+         ORDER BY p.id ASC
+         FOR UPDATE'
+    );
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $result    = $stmt->get_result();
+    $cartItems = [];
+    while ($row = $result->fetch_assoc()) {
+        $cartItems[] = $row;
+    }
+    $stmt->close();
+
+    if (empty($cartItems)) {
+        $conn->rollback();
+        $inTransaction = false;
+        sendError('Keranjang kosong', ['cart' => 'empty'], 409);
+    }
+
+    // 2. Cek stok setiap item dan hitung total harga di server (abaikan nilai harga/total klien)
+    $totalPrice = 0;
+    foreach ($cartItems as $ci) {
+        $stock = (int)$ci['stock'];
+        $qty   = (int)$ci['quantity'];
+        if ($stock <= 0 || $qty > $stock) {
+            $conn->rollback();
+            $inTransaction = false;
+            $msg = $stock <= 0
+                ? 'Stok produk "' . $ci['product_name'] . '" sedang habis'
+                : 'Stok produk "' . $ci['product_name'] . '" tidak mencukupi (tersedia: ' . $stock . ', diminta: ' . $qty . ')';
+            sendError($msg, [
+                'stock'           => 'insufficient_stock',
+                'product_id'      => (int)$ci['product_id'],
+                'product_name'    => $ci['product_name'],
+                'available_stock' => $stock,
+            ], 409);
+        }
+        $totalPrice += ((int)$ci['unit_price']) * $qty;
+    }
+
+    // 3 & 4 & 5. Buat order_code unik (maks 5 percobaan) dan INSERT orders
+    $status      = 'menunggu_pembayaran';
+    $maxAttempts = 5;
+    for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+        $orderCode = mg_generate_order_code();
+        try {
+            $stmt = $conn->prepare(
+                'INSERT INTO orders
+                 (order_code, user_id, total_price, payment_method, status, recipient_name, recipient_phone, shipping_address)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->bind_param(
+                'siisssss',
+                $orderCode,
+                $userId,
+                $totalPrice,
+                $paymentMethod,
+                $status,
+                $recipientName,
+                $recipientPhone,
+                $shippingAddress
+            );
+            $stmt->execute();
+            $orderId = (int)$stmt->insert_id;
+            $stmt->close();
+            break;
+        } catch (mysqli_sql_exception $ex) {
+            if ((int)$ex->getCode() === 1062 && $attempt < $maxAttempts) {
+                continue;
+            }
+            throw $ex;
+        }
+    }
+
+    if (!$orderId) {
+        throw new RuntimeException('Gagal membuat kode pesanan unik');
+    }
+
+    // 5b. INSERT order_items (salin image_url apa adanya dari DB, bukan versi absolut)
+    $stmtItem = $conn->prepare(
+        'INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, image_url)
+         VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    // 6. Kurangi stok produk
+    $stmtStock = $conn->prepare(
+        'UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?'
+    );
+
+    foreach ($cartItems as $ci) {
+        $pid       = (int)$ci['product_id'];
+        $pname     = $ci['product_name'];
+        $unitPrice = (int)$ci['unit_price'];
+        $qty       = (int)$ci['quantity'];
+        $rawImg    = $ci['image_url'];
+
+        $stmtItem->bind_param('iisiis', $orderId, $pid, $pname, $unitPrice, $qty, $rawImg);
+        $stmtItem->execute();
+
+        $stmtStock->bind_param('iii', $qty, $pid, $qty);
+        $stmtStock->execute();
+        if ($stmtStock->affected_rows !== 1) {
+            throw new RuntimeException('Gagal memperbarui stok produk');
+        }
+    }
+    $stmtItem->close();
+    $stmtStock->close();
+
+    // 7. Kosongkan keranjang milik user
+    $stmt = $conn->prepare('DELETE FROM cart_items WHERE user_id = ?');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $stmt->close();
+
+    $conn->commit();
+    $inTransaction = false;
+
+    $detail = mg_fetch_order_detail($conn, $orderId);
+} catch (Throwable $e) {
+    if ($inTransaction) {
+        try {
+            $conn->rollback();
+        } catch (Throwable $ignored) {
+        }
+    }
+    sendError('Gagal membuat pesanan', ['db' => 'checkout_failed'], 500);
+}
+
+sendResponse(true, 'Pesanan berhasil dibuat', $detail, 201);
