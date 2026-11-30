@@ -114,11 +114,24 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Sticky Bottom Bar: Total + Tombol Checkout -->
+    <!-- Sticky Bottom Bar: Peringatan Stok + Total + Tombol Checkout -->
     <View
         android:layout_width="match_parent"
         android:layout_height="@dimen/stroke_thin"
         android:background="@color/border_default" />
+
+    <TextView
+        android:id="@+id/tvCartStockNotice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/status_error_bg"
+        android:fontFamily="sans-serif-medium"
+        android:paddingHorizontal="@dimen/space_lg"
+        android:paddingVertical="@dimen/space_sm"
+        android:text="@string/cart_stock_adjust_notice"
+        android:textColor="@color/status_error_text"
+        android:textSize="@dimen/text_caption"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/layoutCartBottomBar"

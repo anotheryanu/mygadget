@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootOrderHistory"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- Top Bar Putih Bersih -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbarOrderHistory"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/surface_white"
+        android:elevation="0dp"
+        app:navigationContentDescription="@string/action_back"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:navigationIconTint="@color/text_primary"
+        app:title="@string/orders_title"
+        app:titleTextColor="@color/text_primary" />
+
+    <!-- Filter Status Pesanan (Horizontal Scroll Chips) -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface_white"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/space_md"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingBottom="@dimen/space_sm"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupOrderStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderAll"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/orders_filter_all" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderWaiting"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/order_status_waiting" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderPaid"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/order_status_paid" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderShipped"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/order_status_shipped" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderDone"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/order_status_done" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipOrderCancelled"
+                style="@style/Widget.MyGadget.Chip.Category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/order_status_cancelled" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/stroke_thin"
+        android:background="@color/border_default" />
+
+    <!-- Konten Utama + State (LOADING / CONTENT / EMPTY / ERROR) -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeRefreshOrders"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvOrders"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingHorizontal="@dimen/space_md"
+                android:paddingTop="@dimen/space_sm"
+                android:paddingBottom="@dimen/space_2xl" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <ProgressBar
+            android:id="@+id/progressOrders"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/primary_navy"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/layoutOrdersEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="@dimen/space_2xl"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_circle_light_blue"
+                android:contentDescription="@string/orders_title"
+                android:padding="@dimen/space_lg"
+                android:src="@drawable/ic_receipt"
+                app:tint="@color/primary_navy" />
+
+            <TextView
+                android:id="@+id/tvOrdersEmptyTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_md"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/orders_empty_title"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvOrdersEmptyDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:gravity="center"
+                android:text="@string/orders_empty_desc"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOrdersExplore"
+                style="@style/Widget.MyGadget.Button.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xl"
+                android:paddingHorizontal="@dimen/space_2xl"
+                android:text="@string/cart_explore_catalog" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOrdersRetry"
+                style="@style/Widget.MyGadget.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_lg"
+                android:paddingHorizontal="@dimen/space_xl"
+                android:text="@string/cart_retry"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressLoadMoreOrders"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="@dimen/space_md"
+            android:indeterminateTint="@color/primary_navy"
+            android:visibility="gone" />
+    </FrameLayout>
+
+</LinearLayout>

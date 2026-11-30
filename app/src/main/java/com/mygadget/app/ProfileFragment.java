@@ -39,7 +39,7 @@ import retrofit2.Response;
 public class ProfileFragment extends Fragment {
 
     private TextView tvName, tvEmail, tvRole, tvProfileError;
-    private View rowEditProfile, rowAboutApp, btnAdminMode, dividerAdminMode, btnLogout, layoutProfileError;
+    private View rowEditProfile, rowOrderHistory, rowAboutApp, btnAdminMode, dividerAdminMode, btnLogout, layoutProfileError;
     private ProgressBar progressProfile;
 
     private TokenManager tokenManager;
@@ -68,6 +68,7 @@ public class ProfileFragment extends Fragment {
         progressProfile = view.findViewById(R.id.progressProfile);
         layoutProfileError = view.findViewById(R.id.layoutProfileError);
         rowEditProfile = view.findViewById(R.id.rowEditProfile);
+        rowOrderHistory = view.findViewById(R.id.rowOrderHistory);
         rowAboutApp = view.findViewById(R.id.rowAboutApp);
         btnAdminMode = view.findViewById(R.id.btnAdminMode);
         dividerAdminMode = view.findViewById(R.id.dividerAdminMode);
@@ -87,6 +88,12 @@ public class ProfileFragment extends Fragment {
         dividerAdminMode.setVisibility(View.GONE);
 
         rowEditProfile.setOnClickListener(v -> showEditProfileDialog());
+        if (rowOrderHistory != null) {
+            rowOrderHistory.setOnClickListener(v -> {
+                if (!isAdded()) return;
+                startActivity(new Intent(requireActivity(), OrderHistoryActivity.class));
+            });
+        }
         if (rowAboutApp != null) {
             rowAboutApp.setOnClickListener(v -> showAboutDialog());
         }
@@ -376,6 +383,7 @@ public class ProfileFragment extends Fragment {
         progressProfile = null;
         layoutProfileError = null;
         rowEditProfile = null;
+        rowOrderHistory = null;
         rowAboutApp = null;
         btnAdminMode = null;
         dividerAdminMode = null;

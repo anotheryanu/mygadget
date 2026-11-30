@@ -30,6 +30,10 @@
     <string name="action_delete">Hapus</string>
     <string name="action_edit">Edit</string>
     <string name="action_logout">Logout</string>
+    <string name="action_retry">Coba Lagi</string>
+    <string name="error_load_title">Gagal Memuat Data</string>
+    <string name="error_network">Koneksi gagal. Periksa jaringan Anda lalu coba lagi.</string>
+    <string name="error_generic">Terjadi kesalahan saat memproses data.</string>
 
     <!-- Home & Catalog -->
     <string name="home_greeting_default">Halo, Pengguna</string>
@@ -69,7 +73,6 @@
     <string name="cart_retry">Coba Lagi</string>
     <string name="cart_total_label">Total</string>
     <string name="cart_checkout">Checkout</string>
-    <string name="cart_checkout_next_stage">Checkout dikerjakan di tahap berikutnya</string>
     <string name="cart_add_to_cart">Tambah ke Keranjang</string>
     <string name="cart_adding">Menambahkan…</string>
     <string name="cart_added_snackbar">Ditambahkan ke keranjang</string>
@@ -84,4 +87,76 @@
     <string name="cart_increase_desc">Tambah jumlah</string>
     <string name="cart_remove_desc">Hapus item</string>
     <string name="cart_product_image_desc">Foto produk</string>
+    <string name="cart_stock_adjust_notice">Beberapa item melebihi stok tersedia. Sesuaikan jumlah sebelum checkout.</string>
+
+    <!-- Checkout & Pesanan -->
+    <string name="profile_order_history">Riwayat Pesanan</string>
+    <string name="profile_open_desc">Buka menu</string>
+    <string name="checkout_title">Checkout</string>
+    <string name="checkout_summary_title">Ringkasan Belanja</string>
+    <string name="checkout_no_shipping_fee">Tanpa ongkos kirim • Total dihitung server</string>
+    <string name="checkout_recipient_title">Data Penerima</string>
+    <string name="checkout_hint_recipient_name">Nama Penerima</string>
+    <string name="checkout_hint_recipient_phone">Nomor Telepon (cth: 081234567890)</string>
+    <string name="checkout_hint_shipping_address">Alamat Pengiriman Lengkap</string>
+    <string name="checkout_payment_title">Metode Pembayaran (Simulasi)</string>
+    <string name="checkout_payment_note">Pembayaran bersifat simulasi untuk kebutuhan demo aplikasi.</string>
+    <string name="checkout_place_order">Buat Pesanan</string>
+    <string name="checkout_submitting">Memproses…</string>
+    <string name="checkout_success_toast">Pesanan berhasil dibuat</string>
+    <string name="checkout_err_name">Nama penerima wajib diisi (2–100 karakter)</string>
+    <string name="checkout_err_phone">Nomor telepon harus 8–20 angka (boleh diawali +)</string>
+    <string name="checkout_err_address">Alamat pengiriman minimal 10 karakter</string>
+    <string name="checkout_err_payment">Pilih metode pembayaran</string>
+    <string name="payment_transfer_bank">Transfer Bank (Simulasi)</string>
+    <string name="payment_e_wallet">E-Wallet (Simulasi)</string>
+    <string name="payment_cod">Bayar di Tempat / COD (Simulasi)</string>
+
+    <string name="orders_title">Riwayat Pesanan</string>
+    <string name="orders_empty_title">Belum ada pesanan</string>
+    <string name="orders_empty_desc">Pesanan yang kamu buat dari keranjang akan muncul di sini.</string>
+    <string name="orders_empty_filter_desc">Belum ada pesanan dengan status tersebut.</string>
+    <string name="orders_filter_all">Semua</string>
+    <string name="orders_total_label">Total Pesanan</string>
+    <string name="orders_item_count">%1$d item</string>
+    <string name="orders_item_count_with_more">%1$d item • +%2$d produk lainnya</string>
+    <string name="orders_qty_price">%1$d × %2$s</string>
+
+    <string name="order_detail_title">Detail Pesanan</string>
+    <string name="order_detail_info_title">Informasi Pesanan</string>
+    <string name="order_detail_shipping_title">Pengiriman</string>
+    <string name="order_detail_items_title">Daftar Produk</string>
+    <string name="order_detail_payment_title">Ringkasan Pembayaran</string>
+    <string name="order_detail_date_label">Tanggal Pesanan</string>
+    <string name="order_detail_paid_at_label">Dibayar Pada</string>
+    <string name="order_detail_method_label">Metode Bayar</string>
+    <string name="order_detail_recipient_label">Penerima</string>
+    <string name="order_detail_phone_label">Telepon</string>
+    <string name="order_detail_address_label">Alamat</string>
+    <string name="order_detail_shipping_free">Gratis (Tanpa Ongkir)</string>
+    <string name="order_detail_shipping_fee_label">Ongkos Kirim</string>
+    <string name="order_detail_items_total_label">Total Item</string>
+    <string name="order_detail_grand_total_label">Total Pembayaran</string>
+    <string name="order_detail_product_deleted">Produk tidak lagi tersedia di katalog</string>
+    <string name="order_action_pay">Bayar Sekarang (Simulasi)</string>
+    <string name="order_action_cancel">Batalkan Pesanan</string>
+    <string name="order_action_processing">Memproses…</string>
+    <string name="order_pay_confirm_title">Konfirmasi Pembayaran Simulasi</string>
+    <string name="order_pay_confirm_msg">Tandai pesanan ini sebagai sudah dibayar? Ini adalah pembayaran simulasi.</string>
+    <string name="order_pay_confirm_ok">Ya, Bayar</string>
+    <string name="order_pay_success">Pembayaran simulasi berhasil</string>
+    <string name="order_cancel_confirm_title">Batalkan Pesanan</string>
+    <string name="order_cancel_confirm_msg">Yakin ingin membatalkan pesanan ini? Stok produk akan dikembalikan.</string>
+    <string name="order_cancel_confirm_ok">Ya, Batalkan</string>
+    <string name="order_cancel_success">Pesanan dibatalkan dan stok produk telah dikembalikan</string>
+
+    <string name="order_status_waiting">Menunggu Pembayaran</string>
+    <string name="order_status_paid">Dibayar</string>
+    <string name="order_status_shipped">Dikirim</string>
+    <string name="order_status_done">Selesai</string>
+    <string name="order_status_cancelled">Dibatalkan</string>
+    <string name="order_note_paid">Pembayaran simulasi telah diterima. Pesanan sedang diproses.</string>
+    <string name="order_note_shipped">Pesanan sedang dalam pengiriman ke alamat penerima.</string>
+    <string name="order_note_done">Pesanan telah selesai. Terima kasih telah berbelanja di MyGadget.</string>
+    <string name="order_note_cancelled">Pesanan telah dibatalkan dan stok produk dikembalikan.</string>
 </resources>

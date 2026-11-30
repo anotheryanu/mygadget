@@ -7,6 +7,8 @@ import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -55,8 +57,10 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
     private View btnExplore;
     private View btnRetry;
     private TextView tvTotalPrice;
+    private TextView tvStockNotice;
     private MaterialButton btnCheckout;
     private Snackbar activeSnackbar;
+    private ActivityResultLauncher<Intent> checkoutLauncher;
 
     private CartAdapter adapter;
     private final List<Map<String, Object>> cartList = new ArrayList<>();
@@ -86,7 +90,35 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
         btnExplore = findViewById(R.id.btnCartExplore);
         btnRetry = findViewById(R.id.btnCartRetry);
         tvTotalPrice = findViewById(R.id.tvCartTotalPrice);
+        tvStockNotice = findViewById(R.id.tvCartStockNotice);
         btnCheckout = findViewById(R.id.btnCartCheckout);
+
+        checkoutLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Intent data = result.getData();
+                    if (result.getResultCode() == RESULT_OK) {
+                        int orderId = data != null
+                                ? data.getIntExtra(CheckoutActivity.EXTRA_CREATED_ORDER_ID, 0)
+                                : 0;
+                        if (orderId > 0) {
+                            Intent detailIntent = new Intent(CartActivity.this, OrderDetailActivity.class);
+                            detailIntent.putExtra(OrderDetailActivity.EXTRA_ORDER_ID, orderId);
+                            startActivity(detailIntent);
+                        } else {
+                            startActivity(new Intent(CartActivity.this, OrderHistoryActivity.class));
+                        }
+                        // Tutup CartActivity agar tombol Back dari Detail Pesanan tidak kembali ke keranjang kosong
+                        finish();
+                    } else if (data != null) {
+                        String conflictMsg = data.getStringExtra(CheckoutActivity.EXTRA_CONFLICT_MESSAGE);
+                        if (conflictMsg != null && !conflictMsg.trim().isEmpty()) {
+                            showInfoSnackbar(conflictMsg);
+                        }
+                    }
+                }
+        );
 
         rvCart.setLayoutManager(new LinearLayoutManager(this));
         adapter = new CartAdapter(cartList, this);
@@ -100,7 +132,11 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
 
         btnExplore.setOnClickListener(v -> openCatalogScreen());
         btnRetry.setOnClickListener(v -> loadCart(false));
-        btnCheckout.setOnClickListener(v -> showInfoSnackbar(getString(R.string.cart_checkout_next_stage)));
+        btnCheckout.setOnClickListener(v -> {
+            if (!cartList.isEmpty() && !hasStockIssue()) {
+                checkoutLauncher.launch(new Intent(CartActivity.this, CheckoutActivity.class));
+            }
+        });
 
         updateTotalUi(0L);
     }
@@ -152,8 +188,27 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
             }
         }
 
+        updateCheckoutAvailability(state == UiState.CONTENT);
+    }
+
+    private boolean hasStockIssue() {
+        for (Map<String, Object> item : cartList) {
+            int qty = ApiUtils.getInt(item, "quantity");
+            int stock = ApiUtils.getInt(item, "stock");
+            if (stock <= 0 || qty > stock) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateCheckoutAvailability(boolean isContentVisible) {
+        boolean stockProblem = !cartList.isEmpty() && hasStockIssue();
+        if (tvStockNotice != null) {
+            tvStockNotice.setVisibility(isContentVisible && stockProblem ? View.VISIBLE : View.GONE);
+        }
         if (btnCheckout != null) {
-            btnCheckout.setEnabled(state == UiState.CONTENT && !cartList.isEmpty());
+            btnCheckout.setEnabled(isContentVisible && !cartList.isEmpty() && !stockProblem);
         }
     }
 
@@ -183,9 +238,7 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
         if (tvTotalPrice != null) {
             tvTotalPrice.setText(ApiUtils.formatRupiah(totalPrice));
         }
-        if (btnCheckout != null) {
-            btnCheckout.setEnabled(!cartList.isEmpty());
-        }
+        updateCheckoutAvailability(rvCart != null && rvCart.getVisibility() == View.VISIBLE);
     }
 
     private void handleLoadError(String title, String detailMessage, String snackbarMessage) {

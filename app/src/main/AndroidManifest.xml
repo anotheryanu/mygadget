@@ -55,6 +55,19 @@
             android:name=".CartActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".CheckoutActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".OrderHistoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".OrderDetailActivity"
+            android:exported="false" />
+
         <!-- Admin: dashboard, kelola produk, form produk, & kelola user -->
         <activity
             android:name=".AdminDashboardActivity"

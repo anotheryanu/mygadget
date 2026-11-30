@@ -1,0 +1,490 @@
+package com.mygadget.app;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.bumptech.glide.Glide;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.mygadget.app.api.ApiClient;
+import com.mygadget.app.api.ApiService;
+import com.mygadget.app.utils.ApiUtils;
+import com.mygadget.app.utils.InsetsHelper;
+import com.mygadget.app.utils.OrderStatusHelper;
+import com.mygadget.app.utils.TokenManager;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import okhttp3.ResponseBody;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+/**
+ * Layar Checkout (Tahap 6):
+ * Memuat ulang isi keranjang dari server (GET api/cart), menampilkan ringkasan read-only,
+ * form penerima + pilihan metode pembayaran simulasi, lalu membuat pesanan (POST api/orders).
+ */
+public class CheckoutActivity extends AppCompatActivity {
+
+    private static final String TAG = "CHECKOUT";
+
+    public static final String EXTRA_CREATED_ORDER_ID = "extra_created_order_id";
+    public static final String EXTRA_CONFLICT_MESSAGE = "extra_conflict_message";
+
+    private enum UiState { LOADING, CONTENT, EMPTY, ERROR }
+
+    private View rootCheckout;
+    private View scrollCheckout;
+    private ProgressBar progressCheckout;
+    private ProgressBar progressSubmit;
+    private View layoutEmpty;
+    private TextView tvEmptyTitle;
+    private TextView tvEmptyDesc;
+    private View btnExplore;
+    private View btnRetry;
+
+    private LinearLayout layoutCheckoutItems;
+    private TextView tvCheckoutItemCount;
+    private TextView tvCheckoutTotalPrice;
+    private TextInputLayout tilRecipientName;
+    private TextInputLayout tilRecipientPhone;
+    private TextInputLayout tilShippingAddress;
+    private TextInputEditText etRecipientName;
+    private TextInputEditText etRecipientPhone;
+    private TextInputEditText etShippingAddress;
+    private RadioGroup rgPaymentMethod;
+    private MaterialButton btnPlaceOrder;
+    private Snackbar activeSnackbar;
+
+    private ApiService apiService;
+    private Call<ResponseBody> loadCartCall;
+    private Call<ResponseBody> createOrderCall;
+
+    private final List<Map<String, Object>> cartItems = new ArrayList<>();
+    private boolean isSubmitting = false;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_checkout);
+
+        rootCheckout = findViewById(R.id.rootCheckout);
+        MaterialToolbar toolbar = findViewById(R.id.toolbarCheckout);
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        scrollCheckout = findViewById(R.id.scrollCheckout);
+        View bottomBar = findViewById(R.id.layoutCheckoutBottomBar);
+        InsetsHelper.setDarkStatusBarIcons(this, true);
+        InsetsHelper.applyToolbarStatusBarInset(toolbar);
+        InsetsHelper.applyBottomNavAndImeInset(scrollCheckout);
+        InsetsHelper.applyBottomNavBarInset(bottomBar);
+
+        progressCheckout = findViewById(R.id.progressCheckout);
+        progressSubmit = findViewById(R.id.progressCheckoutSubmit);
+        layoutEmpty = findViewById(R.id.layoutCheckoutEmpty);
+        tvEmptyTitle = findViewById(R.id.tvCheckoutEmptyTitle);
+        tvEmptyDesc = findViewById(R.id.tvCheckoutEmptyDesc);
+        btnExplore = findViewById(R.id.btnCheckoutExplore);
+        btnRetry = findViewById(R.id.btnCheckoutRetry);
+
+        layoutCheckoutItems = findViewById(R.id.layoutCheckoutItems);
+        tvCheckoutItemCount = findViewById(R.id.tvCheckoutItemCount);
+        tvCheckoutTotalPrice = findViewById(R.id.tvCheckoutTotalPrice);
+        tilRecipientName = findViewById(R.id.tilRecipientName);
+        tilRecipientPhone = findViewById(R.id.tilRecipientPhone);
+        tilShippingAddress = findViewById(R.id.tilShippingAddress);
+        etRecipientName = findViewById(R.id.etRecipientName);
+        etRecipientPhone = findViewById(R.id.etRecipientPhone);
+        etShippingAddress = findViewById(R.id.etShippingAddress);
+        rgPaymentMethod = findViewById(R.id.rgPaymentMethod);
+        btnPlaceOrder = findViewById(R.id.btnPlaceOrder);
+
+        TokenManager tokenManager = new TokenManager(this);
+        apiService = ApiClient.getClient(tokenManager).create(ApiService.class);
+
+        String savedName = tokenManager.getUserName().trim();
+        if (!savedName.isEmpty() && etRecipientName != null) {
+            etRecipientName.setText(savedName);
+        }
+
+        btnExplore.setOnClickListener(v -> openCatalogScreen());
+        btnRetry.setOnClickListener(v -> loadCartSummary());
+        btnPlaceOrder.setOnClickListener(v -> validateAndSubmitOrder());
+
+        tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(0L));
+        loadCartSummary();
+    }
+
+    private void openCatalogScreen() {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.putExtra(MainActivity.EXTRA_OPEN_CATALOG, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
+    }
+
+    // ---------------- STATE UI ----------------
+
+    private void showState(UiState state, @Nullable String title, @Nullable String message) {
+        if (isFinishing() || isDestroyed()) return;
+
+        if (state == UiState.LOADING) {
+            dismissSnackbar();
+        }
+        if (progressCheckout != null) {
+            progressCheckout.setVisibility(state == UiState.LOADING ? View.VISIBLE : View.GONE);
+        }
+        if (scrollCheckout != null) {
+            scrollCheckout.setVisibility(state == UiState.CONTENT ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (layoutEmpty != null) {
+            boolean showOverlay = (state == UiState.EMPTY || state == UiState.ERROR);
+            layoutEmpty.setVisibility(showOverlay ? View.VISIBLE : View.GONE);
+            if (showOverlay) {
+                if (tvEmptyTitle != null && title != null) tvEmptyTitle.setText(title);
+                if (tvEmptyDesc != null && message != null) tvEmptyDesc.setText(message);
+                if (btnExplore != null) {
+                    btnExplore.setVisibility(state == UiState.EMPTY ? View.VISIBLE : View.GONE);
+                }
+                if (btnRetry != null) {
+                    btnRetry.setVisibility(state == UiState.ERROR ? View.VISIBLE : View.GONE);
+                }
+            }
+        }
+        updateSubmitButtonState();
+    }
+
+    private void updateSubmitButtonState() {
+        if (btnPlaceOrder == null) return;
+        if (isSubmitting) {
+            btnPlaceOrder.setEnabled(false);
+            btnPlaceOrder.setText(R.string.checkout_submitting);
+            if (progressSubmit != null) progressSubmit.setVisibility(View.VISIBLE);
+        } else {
+            boolean ready = !cartItems.isEmpty() && scrollCheckout != null && scrollCheckout.getVisibility() == View.VISIBLE;
+            btnPlaceOrder.setEnabled(ready);
+            btnPlaceOrder.setText(R.string.checkout_place_order);
+            if (progressSubmit != null) progressSubmit.setVisibility(View.GONE);
+        }
+    }
+
+    private void showRetrySnackbar(String message, Runnable retryAction) {
+        if (isFinishing() || isDestroyed() || rootCheckout == null) return;
+        dismissSnackbar();
+        activeSnackbar = Snackbar.make(rootCheckout, message, Snackbar.LENGTH_LONG)
+                .setAction(R.string.cart_retry, v -> retryAction.run());
+        activeSnackbar.show();
+    }
+
+    private void showInfoSnackbar(String message) {
+        if (isFinishing() || isDestroyed() || rootCheckout == null) return;
+        dismissSnackbar();
+        activeSnackbar = Snackbar.make(rootCheckout, message, Snackbar.LENGTH_LONG);
+        activeSnackbar.show();
+    }
+
+    private void dismissSnackbar() {
+        if (activeSnackbar != null) {
+            activeSnackbar.dismiss();
+            activeSnackbar = null;
+        }
+    }
+
+    // ---------------- MUAT RINGKASAN KERANJANG (GET api/cart) ----------------
+
+    private void loadCartSummary() {
+        if (isFinishing() || isDestroyed() || apiService == null) return;
+
+        if (loadCartCall != null) {
+            loadCartCall.cancel();
+        }
+        if (cartItems.isEmpty()) {
+            showState(UiState.LOADING, null, null);
+        }
+
+        loadCartCall = apiService.getCart();
+        loadCartCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (response.code() == 401) return;
+
+                if (!response.isSuccessful() || response.body() == null) {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error, "Gagal memuat ringkasan keranjang (HTTP " + response.code() + ")");
+                    if (cartItems.isEmpty()) {
+                        showState(UiState.ERROR, "Gagal Memuat Checkout", msg);
+                    } else {
+                        showRetrySnackbar(msg, CheckoutActivity.this::loadCartSummary);
+                    }
+                    return;
+                }
+
+                try {
+                    Map<String, Object> parsed = ApiUtils.readJson(response.body());
+                    List<Map<String, Object>> loaded = new ArrayList<>();
+                    if (parsed != null && parsed.get("data") instanceof List) {
+                        for (Object obj : (List<?>) parsed.get("data")) {
+                            if (obj instanceof Map) {
+                                @SuppressWarnings("unchecked")
+                                Map<String, Object> row = new HashMap<>((Map<String, Object>) obj);
+                                loaded.add(row);
+                            }
+                        }
+                    }
+
+                    cartItems.clear();
+                    cartItems.addAll(loaded);
+
+                    if (cartItems.isEmpty()) {
+                        tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(0L));
+                        showState(UiState.EMPTY, getString(R.string.cart_empty_title), getString(R.string.cart_empty_desc));
+                        return;
+                    }
+
+                    long totalPrice = 0L;
+                    int totalItems = 0;
+                    if (parsed != null && parsed.get("summary") instanceof Map) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> summary = (Map<String, Object>) parsed.get("summary");
+                        totalPrice = ApiUtils.getLong(summary, "total_price");
+                        totalItems = ApiUtils.getInt(summary, "total_items");
+                    } else {
+                        for (Map<String, Object> item : cartItems) {
+                            int q = ApiUtils.getInt(item, "quantity");
+                            totalItems += q;
+                            totalPrice += item.containsKey("subtotal")
+                                    ? ApiUtils.getLong(item, "subtotal")
+                                    : ApiUtils.getLong(item, "price") * q;
+                        }
+                    }
+
+                    bindSummaryItems(totalItems, totalPrice);
+                    showState(UiState.CONTENT, null, null);
+                } catch (Exception e) {
+                    if (BuildConfig.DEBUG) {
+                        Log.e(TAG, "Parsing keranjang checkout gagal: " + e.getMessage());
+                    }
+                    if (cartItems.isEmpty()) {
+                        showState(UiState.ERROR, "Gagal Membaca Data",
+                                "Terjadi kendala saat membaca ringkasan keranjang.");
+                    } else {
+                        showRetrySnackbar("Gagal membaca data keranjang", CheckoutActivity.this::loadCartSummary);
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (cartItems.isEmpty()) {
+                    showState(UiState.ERROR, "Koneksi Gagal",
+                            "Periksa jaringan Anda lalu coba muat ulang.");
+                } else {
+                    showRetrySnackbar("Koneksi gagal", CheckoutActivity.this::loadCartSummary);
+                }
+            }
+        });
+    }
+
+    private void bindSummaryItems(int totalItems, long totalPrice) {
+        if (layoutCheckoutItems == null) return;
+        layoutCheckoutItems.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(this);
+
+        for (int i = 0; i < cartItems.size(); i++) {
+            Map<String, Object> item = cartItems.get(i);
+            View row = inflater.inflate(R.layout.item_checkout, layoutCheckoutItems, false);
+
+            ImageView img = row.findViewById(R.id.imgCheckoutProduct);
+            TextView tvName = row.findViewById(R.id.tvCheckoutItemName);
+            TextView tvQtyPrice = row.findViewById(R.id.tvCheckoutItemQtyPrice);
+            TextView tvSubtotal = row.findViewById(R.id.tvCheckoutItemSubtotal);
+
+            String name = ApiUtils.getString(item, "name", "-");
+            int qty = ApiUtils.getInt(item, "quantity");
+            long unitPrice = ApiUtils.getLong(item, "price");
+            long subtotal = item.containsKey("subtotal")
+                    ? ApiUtils.getLong(item, "subtotal")
+                    : unitPrice * qty;
+            String imageUrl = ApiUtils.getString(item, "image_url", "");
+
+            tvName.setText(name);
+            tvQtyPrice.setText(getString(R.string.orders_qty_price, qty, ApiUtils.formatRupiah(unitPrice)));
+            tvSubtotal.setText(ApiUtils.formatRupiah(subtotal));
+
+            if (!imageUrl.isEmpty() && !isFinishing() && !isDestroyed()) {
+                Glide.with(this)
+                        .load(imageUrl)
+                        .placeholder(R.drawable.ic_image_placeholder)
+                        .error(R.drawable.ic_image_placeholder)
+                        .into(img);
+            } else {
+                img.setImageResource(R.drawable.ic_image_placeholder);
+            }
+
+            layoutCheckoutItems.addView(row);
+        }
+
+        if (tvCheckoutItemCount != null) {
+            tvCheckoutItemCount.setText(getString(R.string.orders_item_count, totalItems));
+        }
+        if (tvCheckoutTotalPrice != null) {
+            tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(totalPrice));
+        }
+    }
+
+    // ---------------- BUAT PESANAN (POST api/orders) ----------------
+
+    private void validateAndSubmitOrder() {
+        if (isSubmitting || cartItems.isEmpty()) return;
+
+        tilRecipientName.setError(null);
+        tilRecipientPhone.setError(null);
+        tilShippingAddress.setError(null);
+
+        String name = etRecipientName.getText() != null ? etRecipientName.getText().toString().trim() : "";
+        String phone = etRecipientPhone.getText() != null ? etRecipientPhone.getText().toString().trim() : "";
+        String address = etShippingAddress.getText() != null ? etShippingAddress.getText().toString().trim() : "";
+
+        if (name.length() < 2 || name.length() > 100) {
+            tilRecipientName.setError(getString(R.string.checkout_err_name));
+            etRecipientName.requestFocus();
+            return;
+        }
+        if (phone.length() < 8 || phone.length() > 20 || !phone.matches("^\\+?[0-9]+$")) {
+            tilRecipientPhone.setError(getString(R.string.checkout_err_phone));
+            etRecipientPhone.requestFocus();
+            return;
+        }
+        if (address.length() < 10 || address.length() > 500) {
+            tilShippingAddress.setError(getString(R.string.checkout_err_address));
+            etShippingAddress.requestFocus();
+            return;
+        }
+
+        String paymentMethod = resolveSelectedPaymentMethod();
+        if (paymentMethod == null) {
+            showInfoSnackbar(getString(R.string.checkout_err_payment));
+            return;
+        }
+
+        submitOrder(name, phone, address, paymentMethod);
+    }
+
+    @Nullable
+    private String resolveSelectedPaymentMethod() {
+        if (rgPaymentMethod == null) return null;
+        int checkedId = rgPaymentMethod.getCheckedRadioButtonId();
+        if (checkedId == R.id.rbTransferBank) return OrderStatusHelper.PAYMENT_TRANSFER_BANK;
+        if (checkedId == R.id.rbEWallet) return OrderStatusHelper.PAYMENT_E_WALLET;
+        if (checkedId == R.id.rbCod) return OrderStatusHelper.PAYMENT_COD;
+        return null;
+    }
+
+    private void submitOrder(String name, String phone, String address, String paymentMethod) {
+        if (isFinishing() || isDestroyed() || apiService == null) return;
+        isSubmitting = true;
+        updateSubmitButtonState();
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("recipient_name", name);
+        body.put("recipient_phone", phone);
+        body.put("shipping_address", address);
+        body.put("payment_method", paymentMethod);
+
+        if (createOrderCall != null) {
+            createOrderCall.cancel();
+        }
+        createOrderCall = apiService.createOrder(body);
+        createOrderCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isSubmitting = false;
+                updateSubmitButtonState();
+
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    int createdOrderId = 0;
+                    try {
+                        Map<String, Object> parsed = ApiUtils.readJson(response.body());
+                        if (parsed != null && parsed.get("data") instanceof Map) {
+                            @SuppressWarnings("unchecked")
+                            Map<String, Object> orderData = (Map<String, Object>) parsed.get("data");
+                            createdOrderId = ApiUtils.getInt(orderData, "id");
+                        }
+                    } catch (Exception e) {
+                        if (BuildConfig.DEBUG) {
+                            Log.e(TAG, "Parsing respons checkout gagal: " + e.getMessage());
+                        }
+                    }
+
+                    Toast.makeText(CheckoutActivity.this, R.string.checkout_success_toast, Toast.LENGTH_SHORT).show();
+                    Intent result = new Intent();
+                    result.putExtra(EXTRA_CREATED_ORDER_ID, createdOrderId);
+                    setResult(RESULT_OK, result);
+                    finish();
+                } else if (response.code() == 409) {
+                    // Stok tidak mencukupi / keranjang berubah -> tampilkan pesan jelas lalu kembali ke Keranjang
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.getString(error, "message",
+                            "Stok produk berubah atau tidak mencukupi. Sesuaikan jumlah di keranjang.");
+                    Toast.makeText(CheckoutActivity.this, msg, Toast.LENGTH_LONG).show();
+                    Intent result = new Intent();
+                    result.putExtra(EXTRA_CONFLICT_MESSAGE, msg);
+                    setResult(RESULT_CANCELED, result);
+                    finish();
+                } else {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error, "Gagal membuat pesanan (HTTP " + response.code() + ")");
+                    showInfoSnackbar(msg);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isSubmitting = false;
+                updateSubmitButtonState();
+                showRetrySnackbar("Koneksi gagal, pesanan belum dibuat",
+                        () -> submitOrder(name, phone, address, paymentMethod));
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (loadCartCall != null) {
+            loadCartCall.cancel();
+            loadCartCall = null;
+        }
+        if (createOrderCall != null) {
+            createOrderCall.cancel();
+            createOrderCall = null;
+        }
+        dismissSnackbar();
+        super.onDestroy();
+    }
+}

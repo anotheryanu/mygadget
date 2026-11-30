@@ -135,4 +135,29 @@ public interface ApiService {
     /** Hapus satu baris item dari keranjang berdasarkan ID baris cart_items. */
     @DELETE("api/cart/{id}")
     Call<ResponseBody> deleteCartItem(@Path("id") int cartItemId);
+
+    // ================= CHECKOUT & PESANAN =================
+
+    /** Checkout keranjang menjadi pesanan baru. Body: recipient_name, recipient_phone, shipping_address, payment_method. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @POST("api/orders")
+    Call<ResponseBody> createOrder(@Body Map<String, Object> body);
+
+    /** Daftar riwayat pesanan milik user login (berhalaman, filter status opsional). */
+    @GET("api/orders")
+    Call<ResponseBody> getOrders(@Query("page") int page,
+                                 @Query("limit") int limit,
+                                 @Query("status") String status);
+
+    /** Detail satu pesanan beserta daftar items[]. */
+    @GET("api/orders/{id}")
+    Call<ResponseBody> getOrderDetail(@Path("id") int orderId);
+
+    /** Pembayaran simulasi pesanan (khusus pemilik, status menunggu_pembayaran -> dibayar). */
+    @POST("api/orders/{id}/pay")
+    Call<ResponseBody> payOrder(@Path("id") int orderId);
+
+    /** Batalkan pesanan (khusus pemilik, status menunggu_pembayaran -> dibatalkan, stok kembali). */
+    @POST("api/orders/{id}/cancel")
+    Call<ResponseBody> cancelOrder(@Path("id") int orderId);
 }
