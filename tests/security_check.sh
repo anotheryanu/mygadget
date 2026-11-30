@@ -31,6 +31,10 @@ PASS_COUNT=0
 FAIL_COUNT=0
 SKIP_COUNT=0
 DUMMY_TEXT_FILE=""
+TX_EMAIL_A="uji-sec-tx-a@example.com"
+TX_EMAIL_B="uji-sec-tx-b@example.com"
+TX_PROD_OK_ID=0
+TX_PROD_ZERO_ID=0
 
 USER_EMAIL=""
 USER_PASS=""
@@ -47,6 +51,23 @@ ADMIN_ROLE=""
 cleanup() {
     if [ -n "$DUMMY_TEXT_FILE" ] && [ -f "$DUMMY_TEXT_FILE" ]; then
         rm -f "$DUMMY_TEXT_FILE"
+    fi
+    if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/database.php ]; then
+        php -r '
+            require "/var/www/html/mygadget-api/config/database.php";
+            $stmt = $conn->prepare("DELETE FROM users WHERE email IN (?, ?)");
+            $stmt->bind_param("ss", $argv[1], $argv[2]);
+            $stmt->execute();
+            $stmt->close();
+            foreach ([(int)$argv[3], (int)$argv[4]] as $pid) {
+                if ($pid > 0) {
+                    $s2 = $conn->prepare("DELETE FROM products WHERE id = ? AND name LIKE '\''ZZ-UJI-ORDER%'\''");
+                    $s2->bind_param("i", $pid);
+                    $s2->execute();
+                    $s2->close();
+                }
+            }
+        ' "$TX_EMAIL_A" "$TX_EMAIL_B" "$TX_PROD_OK_ID" "$TX_PROD_ZERO_ID" >/dev/null 2>&1 || true
     fi
     unset USER_EMAIL USER_PASS USER_TOKEN USER_ID USER_ROLE
     unset ADMIN_EMAIL ADMIN_PASS ADMIN_TOKEN ADMIN_ID ADMIN_ROLE
@@ -319,6 +340,120 @@ if [ -n "$ADMIN_TOKEN" ] && [ "${ADMIN_ROLE,,}" = "admin" ]; then
     check_status "G1. Admin POST api/uploads file teks .php (ditolak)" "400" "$UPLOAD_CODE"
 else
     skip_test "G1. Uji upload file teks .php" "Token admin tidak tersedia"
+fi
+
+# ------------------------------------------------------------------------------
+# GRUP H: Keamanan Fitur Transaksi (Endpoint 17-29), Isolasi Data, & Injeksi Dasar
+# ------------------------------------------------------------------------------
+echo ""
+echo "--- H. Keamanan Transaksi (Endpoint 17-29), Isolasi Data, & Injeksi Dasar ---"
+check_status "H1.  GET api/cart tanpa token"                      "401" "$(http_status GET api/cart)"
+check_status "H2.  POST api/cart tanpa token"                     "401" "$(http_status POST api/cart "" '{"product_id":1,"quantity":1}')"
+check_status "H3.  PUT api/cart/1 tanpa token"                    "401" "$(http_status PUT api/cart/1 "" '{"quantity":1}')"
+check_status "H4.  DELETE api/cart/1 tanpa token"                 "401" "$(http_status DELETE api/cart/1)"
+check_status "H5.  POST api/orders tanpa token"                   "401" "$(http_status POST api/orders "" '{}')"
+check_status "H6.  GET api/orders tanpa token"                    "401" "$(http_status GET api/orders)"
+check_status "H7.  GET api/orders/1 tanpa token"                  "401" "$(http_status GET api/orders/1)"
+check_status "H8.  POST api/orders/1/pay tanpa token"             "401" "$(http_status POST api/orders/1/pay)"
+check_status "H9.  POST api/orders/1/cancel tanpa token"          "401" "$(http_status POST api/orders/1/cancel)"
+check_status "H10. POST api/orders/1/midtrans tanpa token"        "401" "$(http_status POST api/orders/1/midtrans)"
+check_status "H11. POST api/orders/1/payment-sync tanpa token"    "401" "$(http_status POST api/orders/1/payment-sync)"
+check_status "H12. GET api/admin/orders tanpa token"              "401" "$(http_status GET api/admin/orders)"
+check_status "H13. PUT api/admin/orders/1/status tanpa token"     "401" "$(http_status PUT api/admin/orders/1/status "" '{"status":"dikirim"}')"
+
+check_status "H14. GET api/cart token rusak"                      "401" "$(http_status GET api/cart "token.rusak.tidakvalid")"
+check_status "H15. GET api/orders token rusak"                    "401" "$(http_status GET api/orders "token.rusak.tidakvalid")"
+check_status "H16. GET api/admin/orders token rusak"              "401" "$(http_status GET api/admin/orders "token.rusak.tidakvalid")"
+
+if [ -n "$USER_TOKEN" ] && [ "${USER_ROLE,,}" = "user" ]; then
+    check_status "H17. User GET api/admin/orders (ditolak)"           "403" "$(http_status GET api/admin/orders "$USER_TOKEN")"
+    check_status "H18. User PUT api/admin/orders/1/status (ditolak)"  "403" "$(http_status PUT api/admin/orders/1/status "$USER_TOKEN" '{"status":"dikirim"}')"
+else
+    skip_test "H17-H18. User akses endpoint admin pesanan" "Token user tidak tersedia"
+fi
+
+if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/database.php ]; then
+    TX_PASS="UjiSecTx_$(head -c 10 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    TX_IDS="$(php -r '
+        require "/var/www/html/mygadget-api/config/database.php";
+        $stmt = $conn->prepare("DELETE FROM users WHERE email IN (?, ?)");
+        $stmt->bind_param("ss", $argv[1], $argv[2]);
+        $stmt->execute();
+        $stmt->close();
+        $conn->query("DELETE FROM products WHERE name IN ('\''ZZ-UJI-ORDER'\'', '\''ZZ-UJI-ORDER-0'\'')");
+
+        $s1 = $conn->prepare("INSERT INTO products (name, brand, category, price, stock, description, image_url, specifications) VALUES ('\''ZZ-UJI-ORDER'\'', '\''Uji'\'', '\''Smartphone'\'', 100000, 3, '\''Uji'\'', '\'''\'', '\''{}'\'')");
+        $s1->execute(); $id1 = $conn->insert_id; $s1->close();
+
+        $s2 = $conn->prepare("INSERT INTO products (name, brand, category, price, stock, description, image_url, specifications) VALUES ('\''ZZ-UJI-ORDER-0'\'', '\''Uji'\'', '\''Smartphone'\'', 100000, 0, '\''Uji stok 0'\'', '\'''\'', '\''{}'\'')");
+        $s2->execute(); $id2 = $conn->insert_id; $s2->close();
+        echo "$id1 $id2";
+    ' "$TX_EMAIL_A" "$TX_EMAIL_B")"
+    TX_PROD_OK_ID="${TX_IDS%% *}"
+    TX_PROD_ZERO_ID="${TX_IDS##* }"
+
+    http_status POST api/register "" "{\"name\":\"Uji Tx A\",\"email\":\"$TX_EMAIL_A\",\"password\":\"$TX_PASS\",\"password_confirmation\":\"$TX_PASS\"}" >/dev/null
+    http_status POST api/register "" "{\"name\":\"Uji Tx B\",\"email\":\"$TX_EMAIL_B\",\"password\":\"$TX_PASS\",\"password_confirmation\":\"$TX_PASS\"}" >/dev/null
+
+    mapfile -t TX_A_RES < <(do_login "$TX_EMAIL_A" "$TX_PASS")
+    mapfile -t TX_B_RES < <(do_login "$TX_EMAIL_B" "$TX_PASS")
+    TX_PASS=""
+    TX_TOKEN_A="${TX_A_RES[1]:-}"
+    TX_TOKEN_B="${TX_B_RES[1]:-}"
+
+    if [ -n "$TX_TOKEN_A" ] && [ -n "$TX_TOKEN_B" ] && [ "$TX_PROD_OK_ID" -gt 0 ] && [ "$TX_PROD_ZERO_ID" -gt 0 ]; then
+        # User B buat 1 pesanan + 1 item keranjang baru untuk uji isolasi oleh User A
+        curl -sS -o /dev/null -X POST -H "Content-Type: application/json" -H "Accept: application/json" \
+            -K <(printf 'header = "Authorization: Bearer %s"\n' "$TX_TOKEN_B") \
+            --data-binary "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":1}" "${BASE_URL}/api/cart"
+        TX_ORDER_B_RAW="$(curl -sS -X POST -H "Content-Type: application/json" -H "Accept: application/json" \
+            -K <(printf 'header = "Authorization: Bearer %s"\n' "$TX_TOKEN_B") \
+            --data-binary '{"recipient_name":"Budi B","recipient_phone":"081234567890","shipping_address":"Jl. Isolasi No. 1, Jakarta","payment_method":"transfer_bank"}' \
+            "${BASE_URL}/api/orders")"
+        TX_ORDER_B_ID="$(printf '%s' "$TX_ORDER_B_RAW" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().lstrip("\ufeff\\")); print((d.get("data") or {}).get("id",""))' 2>/dev/null || echo "")"
+
+        TX_CART_B_RAW="$(curl -sS -X POST -H "Content-Type: application/json" -H "Accept: application/json" \
+            -K <(printf 'header = "Authorization: Bearer %s"\n' "$TX_TOKEN_B") \
+            --data-binary "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":1}" "${BASE_URL}/api/cart")"
+        TX_CART_B_ID="$(printf '%s' "$TX_CART_B_RAW" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().lstrip("\ufeff\\")); print((d.get("data") or {}).get("id",""))' 2>/dev/null || echo "")"
+
+        # Isolasi data User A terhadap keranjang & pesanan User B
+        check_status "H19. Isolasi: User A PUT keranjang User B"         "404" "$(http_status PUT "api/cart/${TX_CART_B_ID}" "$TX_TOKEN_A" '{"quantity":1}')"
+        check_status "H20. Isolasi: User A DELETE keranjang User B"      "404" "$(http_status DELETE "api/cart/${TX_CART_B_ID}" "$TX_TOKEN_A")"
+        check_status "H21. Isolasi: User A GET detail pesanan User B"    "404" "$(http_status GET "api/orders/${TX_ORDER_B_ID}" "$TX_TOKEN_A")"
+        check_status "H22. Isolasi: User A POST bayar pesanan User B"    "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/pay" "$TX_TOKEN_A")"
+        check_status "H23. Isolasi: User A POST batal pesanan User B"    "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/cancel" "$TX_TOKEN_A")"
+        check_status "H24. Isolasi: User A POST midtrans pesanan User B" "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/midtrans" "$TX_TOKEN_A")"
+
+        # Keranjang: stok 0, qty 0 / negatif / bukan angka, melebihi stok
+        check_status "H25. Keranjang: produk stok 0 ditolak"             "409" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_ZERO_ID,\"quantity\":1}")"
+        check_status "H26. Keranjang: quantity=0 ditolak"                "400" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":0}")"
+        check_status "H27. Keranjang: quantity negatif ditolak"          "400" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":-2}")"
+        check_status "H28. Keranjang: quantity bukan angka ditolak"      "400" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":\"abc\"}")"
+        check_status "H29. Keranjang: quantity melebihi stok ditolak"    "409" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":10}")"
+
+        # Checkout: keranjang kosong & penerima tidak valid
+        check_status "H30. Checkout: keranjang kosong ditolak"           "409" "$(http_status POST api/orders "$TX_TOKEN_A" '{"recipient_name":"Budi A","recipient_phone":"081234567890","shipping_address":"Jl. Kosong No. 1, Jakarta","payment_method":"transfer_bank"}')"
+        check_status "H31. Checkout: field penerima tidak valid"         "400" "$(http_status POST api/orders "$TX_TOKEN_B" '{"recipient_name":"A","recipient_phone":"bukan-angka","shipping_address":"pendek","payment_method":"ngawur"}')"
+
+        # Injeksi dasar pada status, page, limit endpoint 22 & 28 (tidak boleh 500)
+        check_status "H32. Injeksi status endpoint 22 (' OR 1=1 --)"     "400" "$(http_status GET "api/orders?status=%27%20OR%201%3D1%20--" "$TX_TOKEN_A")"
+        check_status "H33. Parameter negatif/ekstrem endpoint 22"        "200|400" "$(http_status GET "api/orders?page=-5&limit=999999" "$TX_TOKEN_A")"
+        check_status "H34. Parameter non-angka endpoint 22"              "200|400" "$(http_status GET "api/orders?page=abc&limit=-10" "$TX_TOKEN_A")"
+
+        if [ -n "$ADMIN_TOKEN" ] && [ "${ADMIN_ROLE,,}" = "admin" ]; then
+            check_status "H35. Injeksi status endpoint 28 (' OR 1=1 --)" "400" "$(http_status GET "api/admin/orders?status=%27%20OR%201%3D1%20--" "$ADMIN_TOKEN")"
+            check_status "H36. Parameter negatif/ekstrem endpoint 28"    "200|400" "$(http_status GET "api/admin/orders?page=-5&limit=999999" "$ADMIN_TOKEN")"
+            check_status "H37. Parameter non-angka endpoint 28"          "200|400" "$(http_status GET "api/admin/orders?page=1%27%20OR%20%271%27%3D%271&limit=abc" "$ADMIN_TOKEN")"
+        else
+            skip_test "H35-H37. Uji injeksi endpoint 28 (admin)" "Token admin tidak tersedia"
+        fi
+    else
+        skip_test "H19-H37. Uji isolasi & transaksi" "Gagal menyiapkan akun/produk uji sementara"
+    fi
+    unset TX_TOKEN_A TX_TOKEN_B
+else
+    skip_test "H19-H37. Uji isolasi & transaksi" "Memerlukan akses PHP + config/database.php lokal"
 fi
 
 # ------------------------------------------------------------------------------

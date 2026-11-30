@@ -1,22 +1,25 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native REST API untuk aplikasi Android **MyGadget** (tanpa kredensial database, tanpa JWT secret, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (29 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
 ## 1. Persiapan Instalasi
 
 1. Salin seluruh isi folder ini ke webroot Apache (misalnya `/var/www/html/mygadget-api/`).
-2. Pastikan modul Apache `mod_rewrite` dan `AllowOverride All` aktif pada direktori tersebut.
+2. Pastikan modul Apache `mod_rewrite`, `AllowOverride All`, serta ekstensi PHP `mysqli` dan `curl` aktif.
 3. Buat file konfigurasi dari template placeholder (lalu isi sesuai lingkungan server Anda):
    ```bash
    cp config/database.example.php config/database.php
    cp config/jwt.example.php config/jwt.php
+   cp config/midtrans.example.php config/midtrans.php
    ```
-   - `config/database.php`: isi host, nama database, username, dan password MySQL.
+   - `config/database.php`: isi host, nama database, username, dan password MariaDB/MySQL.
    - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
+   - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`).
+5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
    sudo chown -R www-data:www-data /var/www/html/mygadget-api/uploads
@@ -33,11 +36,14 @@ Arsip kode sumber PHP Native REST API untuk aplikasi Android **MyGadget** (tanpa
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 16 endpoint REST API
+├── index.php                     # Router utama 29 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
+│   ├── admin/orders/             # index.php, update_status.php
 │   ├── auth/                     # login.php, register.php
+│   ├── cart/                     # index.php, store.php, update.php, delete.php
 │   ├── favorites/                # index.php, store.php, delete.php
+│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php
 │   ├── products/                 # index.php, show.php, store.php, update.php, delete.php, upload.php
 │   ├── profile/                  # show.php, update.php
 │   └── users/                    # index.php, update_role.php, delete.php
@@ -45,16 +51,23 @@ backend/
 │   ├── .htaccess                 # Require all denied
 │   ├── app.php                   # APP_BASE_URL + helper path relatif image_url
 │   ├── auth.php                  # Middleware verifikasi JWT + revalidasi role dari DB
-│   ├── database.example.php      # Template koneksi MySQL (tanpa kredensial)
+│   ├── database.example.php      # Template koneksi mysqli (tanpa kredensial)
 │   ├── jwt.example.php           # Template helper JWT HS256 (tanpa secret)
+│   ├── midtrans.example.php      # Template konfigurasi Midtrans Sandbox (tanpa Server Key)
+│   ├── midtrans_helper.php       # Helper cURL Midtrans Snap & Status API
+│   ├── orders.php                # Helper bersama format & detail pesanan
 │   └── response.php              # Helper format respons JSON standar
-└── docs/
-    └── uploads.htaccess.example  # Dokumentasi proteksi direktori uploads/
+├── docs/
+│   └── uploads.htaccess.example  # Dokumentasi proteksi direktori uploads/
+└── migrations/
+    ├── 002_keranjang_checkout_up.sql
+    ├── 002_keranjang_checkout_down.sql
+    └── 003_midtrans.sql
 ```
 
 ---
 
-## 3. Daftar 16 Endpoint REST API
+## 3. Daftar 29 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -74,3 +87,16 @@ backend/
 | 14 | `GET` | `/api/users` | `api/users/index.php` | Admin (JWT, pagination, `search`, `role`) |
 | 15 | `PUT` | `/api/users/{id}/role` | `api/users/update_role.php` | Admin (JWT, proteksi self-edit 403) |
 | 16 | `DELETE` | `/api/users/{id}` | `api/users/delete.php` | Admin (JWT, proteksi self-delete 403) |
+| 17 | `GET` | `/api/cart` | `api/cart/index.php` | User/Admin (JWT) |
+| 18 | `POST` | `/api/cart` | `api/cart/store.php` | User/Admin (JWT) |
+| 19 | `PUT` | `/api/cart/{id}` | `api/cart/update.php` | User/Admin (JWT) |
+| 20 | `DELETE` | `/api/cart/{id}` | `api/cart/delete.php` | User/Admin (JWT) |
+| 21 | `POST` | `/api/orders` | `api/orders/store.php` | User/Admin (JWT, checkout transaksional) |
+| 22 | `GET` | `/api/orders` | `api/orders/index.php` | User/Admin (JWT, daftar pesanan sendiri) |
+| 23 | `GET` | `/api/orders/{id}` | `api/orders/show.php` | Pemilik / Admin (JWT) |
+| 24 | `POST` | `/api/orders/{id}/pay` | `api/orders/pay.php` | Pemilik (JWT, bayar simulasi) |
+| 25 | `POST` | `/api/orders/{id}/cancel` | `api/orders/cancel.php` | Pemilik (JWT, batal + restock + best-effort Midtrans cancel) |
+| 26 | `POST` | `/api/orders/{id}/midtrans` | `api/orders/midtrans.php` | Pemilik (JWT, buat/reuse Snap `redirect_url` Sandbox) |
+| 27 | `POST` | `/api/orders/{id}/payment-sync` | `api/orders/payment_sync.php` | Pemilik (JWT, cek Midtrans Status API) |
+| 28 | `GET` | `/api/admin/orders` | `api/admin/orders/index.php` | Admin (JWT, semua pesanan + `items[]` + info pelanggan) |
+| 29 | `PUT` | `/api/admin/orders/{id}/status` | `api/admin/orders/update_status.php` | Admin (JWT, maju 1 langkah: `dibayar→dikirim→selesai`) |
