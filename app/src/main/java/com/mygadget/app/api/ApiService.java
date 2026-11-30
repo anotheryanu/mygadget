@@ -170,4 +170,17 @@ public interface ApiService {
     @Headers({"Accept: application/json"})
     @POST("api/orders/{id}/payment-sync")
     Call<ResponseBody> syncPayment(@Path("id") int orderId);
+
+    // ================= ADMIN: KELOLA PESANAN =================
+
+    /** Daftar semua pesanan dari seluruh pengguna (admin, berhalaman, filter status opsional). */
+    @GET("api/admin/orders")
+    Call<ResponseBody> getAdminOrders(@Query("page") int page,
+                                      @Query("limit") int limit,
+                                      @Query("status") String status);
+
+    /** Majukan status pesanan satu langkah (admin: dibayar -> dikirim -> selesai). Body: {"status": "..."}. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/admin/orders/{id}/status")
+    Call<ResponseBody> updateAdminOrderStatus(@Path("id") int orderId, @Body Map<String, Object> body);
 }

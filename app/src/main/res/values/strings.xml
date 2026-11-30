@@ -63,6 +63,8 @@
     <string name="admin_manage_products_desc">Tambah, perbarui, dan hapus katalog gadget beserta spesifikasi.</string>
     <string name="admin_manage_users">Kelola User</string>
     <string name="admin_manage_users_desc">Lihat daftar pengguna, ubah role, dan kelola akses akun.</string>
+    <string name="admin_manage_orders">Kelola Pesanan</string>
+    <string name="admin_manage_orders_desc">Pantau pesanan pelanggan dan majukan status pengiriman.</string>
     <string name="admin_view_catalog">Lihat Katalog User</string>
 
     <!-- Keranjang Belanja -->
@@ -176,4 +178,26 @@
     <string name="order_note_shipped">Pesanan sedang dalam pengiriman ke alamat penerima.</string>
     <string name="order_note_done">Pesanan telah selesai. Terima kasih telah berbelanja di MyGadget.</string>
     <string name="order_note_cancelled">Pesanan telah dibatalkan dan stok produk dikembalikan.</string>
+
+    <!-- Admin: Kelola Pesanan -->
+    <string name="admin_orders_empty_title">Belum ada pesanan</string>
+    <string name="admin_orders_empty_desc">Pesanan dari seluruh pelanggan akan tampil di sini.</string>
+    <string name="admin_orders_empty_filter_desc">Belum ada pesanan dengan status tersebut.</string>
+    <string name="admin_order_detail_title">Detail Pesanan (Admin)</string>
+    <string name="admin_order_customer_title">Data Pelanggan</string>
+    <string name="admin_order_customer_name_label">Nama Akun</string>
+    <string name="admin_order_customer_email_label">Email Akun</string>
+    <string name="admin_order_paid_via_label">Jalur Pembayaran</string>
+    <string name="admin_order_paid_via_midtrans">Midtrans (Sandbox)</string>
+    <string name="admin_order_paid_via_simulasi">Simulasi</string>
+    <string name="admin_order_waiting_note">Menunggu pelanggan menyelesaikan pembayaran</string>
+    <string name="admin_order_action_ship">Tandai Dikirim</string>
+    <string name="admin_order_action_complete">Tandai Selesai</string>
+    <string name="admin_order_confirm_ship_title">Konfirmasi Pengiriman</string>
+    <string name="admin_order_confirm_ship_msg">Tandai pesanan ini sebagai sedang dikirim?</string>
+    <string name="admin_order_confirm_complete_title">Konfirmasi Selesai</string>
+    <string name="admin_order_confirm_complete_msg">Tandai pesanan ini sebagai selesai? Status tidak dapat diubah lagi setelah ini.</string>
+    <string name="admin_order_confirm_ok">Ya, Lanjutkan</string>
+    <string name="admin_order_update_success">Status pesanan berhasil diperbarui menjadi %1$s</string>
+    <string name="admin_access_denied">Akses ditolak (khusus admin)</string>
 </resources>

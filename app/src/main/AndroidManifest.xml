@@ -92,6 +92,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".AdminOrdersActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AdminOrderDetailActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>

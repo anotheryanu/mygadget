@@ -27,6 +27,12 @@ public final class ApiUtils {
 
     public static Map<String, Object> readJson(ResponseBody body) throws IOException {
         String raw = body.string();
+        return parseJsonMap(raw);
+    }
+
+    /** Urai string JSON objek menjadi Map dengan membersihkan BOM / backslash pembuka bila ada. */
+    public static Map<String, Object> parseJsonMap(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
         if (raw.startsWith("\uFEFF")) {
             raw = raw.substring(1);
         }
@@ -34,6 +40,11 @@ public final class ApiUtils {
             raw = raw.substring(1);
         }
         return GSON.fromJson(raw, MAP_TYPE);
+    }
+
+    /** Serialisasi objek Map/List ke string JSON (mis. untuk meneruskan data lewat Intent extra). */
+    public static String toJson(Object value) {
+        return GSON.toJson(value);
     }
 
     public static Map<String, Object> readError(ResponseBody errorBody) {
