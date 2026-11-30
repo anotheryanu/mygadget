@@ -28,21 +28,25 @@ $routes = [
         'api/products'   => 'api/products/store.php',
         'api/uploads'    => 'api/products/upload.php',
         'api/favorites'  => 'api/favorites/store.php',
+        'api/cart'       => 'api/cart/store.php',
     ],
     'GET' => [
         'api/products'   => 'api/products/index.php',
         'api/favorites'  => 'api/favorites/index.php',
+        'api/cart'       => 'api/cart/index.php',
         'api/profile'    => 'api/profile/show.php',
         'api/users'      => 'api/users/index.php',
     ],
     'PUT' => [
         'api/profile'          => 'api/profile/update.php',
         'api/products/{id}'    => 'api/products/update.php',
+        'api/cart/{id}'        => 'api/cart/update.php',
         'api/users/{id}/role'  => 'api/users/update_role.php',
     ],
     'DELETE' => [
         'api/products/{id}'  => 'api/products/delete.php',
         'api/favorites/{id}' => 'api/favorites/delete.php',
+        'api/cart/{id}'      => 'api/cart/delete.php',
         'api/users/{id}'     => 'api/users/delete.php',
     ],
 ];
