@@ -68,6 +68,11 @@
             android:name=".OrderDetailActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".PaymentWebViewActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false" />
+
         <!-- Admin: dashboard, kelola produk, form produk, & kelola user -->
         <activity
             android:name=".AdminDashboardActivity"

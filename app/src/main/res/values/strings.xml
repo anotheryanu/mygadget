@@ -138,9 +138,18 @@
     <string name="order_detail_items_total_label">Total Item</string>
     <string name="order_detail_grand_total_label">Total Pembayaran</string>
     <string name="order_detail_product_deleted">Produk tidak lagi tersedia di katalog</string>
-    <string name="order_action_pay">Bayar Sekarang (Simulasi)</string>
+    <string name="order_action_pay_midtrans">Bayar dengan Midtrans</string>
+    <string name="order_action_pay_midtrans_loading">Menyiapkan pembayaran…</string>
+    <string name="order_action_pay_simulation">Bayar Simulasi (Tanpa Midtrans)</string>
+    <string name="order_action_check_payment">Periksa Status Pembayaran</string>
     <string name="order_action_cancel">Batalkan Pesanan</string>
     <string name="order_action_processing">Memproses…</string>
+    <string name="order_sync_checking">Memeriksa pembayaran…</string>
+    <string name="order_sync_paid">Pembayaran berhasil</string>
+    <string name="order_sync_pending">Pembayaran belum selesai. Kamu bisa melanjutkannya nanti.</string>
+    <string name="order_sync_failed">Pembayaran gagal atau kedaluwarsa. Coba bayar lagi.</string>
+    <string name="order_sync_unknown">Status pembayaran diperiksa. Periksa detail pesanan.</string>
+    <string name="order_midtrans_fallback_hint">%1$s Kamu tetap bisa memakai Bayar Simulasi.</string>
     <string name="order_pay_confirm_title">Konfirmasi Pembayaran Simulasi</string>
     <string name="order_pay_confirm_msg">Tandai pesanan ini sebagai sudah dibayar? Ini adalah pembayaran simulasi.</string>
     <string name="order_pay_confirm_ok">Ya, Bayar</string>
@@ -150,12 +159,20 @@
     <string name="order_cancel_confirm_ok">Ya, Batalkan</string>
     <string name="order_cancel_success">Pesanan dibatalkan dan stok produk telah dikembalikan</string>
 
+    <string name="payment_webview_title">Pembayaran</string>
+    <string name="payment_action_done">Selesai</string>
+    <string name="payment_invalid_url">URL pembayaran tidak valid.</string>
+    <string name="payment_load_error">Gagal memuat halaman pembayaran.</string>
+    <string name="payment_external_app_unavailable">Aplikasi pembayaran eksternal tidak terpasang di perangkat ini.</string>
+
     <string name="order_status_waiting">Menunggu Pembayaran</string>
     <string name="order_status_paid">Dibayar</string>
     <string name="order_status_shipped">Dikirim</string>
     <string name="order_status_done">Selesai</string>
     <string name="order_status_cancelled">Dibatalkan</string>
     <string name="order_note_paid">Pembayaran simulasi telah diterima. Pesanan sedang diproses.</string>
+    <string name="order_note_paid_midtrans">Dibayar via Midtrans</string>
+    <string name="order_note_paid_simulasi">Dibayar (simulasi)</string>
     <string name="order_note_shipped">Pesanan sedang dalam pengiriman ke alamat penerima.</string>
     <string name="order_note_done">Pesanan telah selesai. Terima kasih telah berbelanja di MyGadget.</string>
     <string name="order_note_cancelled">Pesanan telah dibatalkan dan stok produk dikembalikan.</string>

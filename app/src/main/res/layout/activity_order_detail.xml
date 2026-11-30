@@ -24,6 +24,35 @@
         android:layout_height="@dimen/stroke_thin"
         android:background="@color/border_default" />
 
+    <!-- Banner Indikator Sinkronisasi Pembayaran Midtrans -->
+    <LinearLayout
+        android:id="@+id/layoutOrderSyncBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/light_blue"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_lg"
+        android:paddingVertical="@dimen/space_sm"
+        android:visibility="gone">
+
+        <ProgressBar
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:indeterminateTint="@color/primary_navy" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_sm"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/order_sync_checking"
+            android:textColor="@color/primary_navy"
+            android:textSize="@dimen/text_caption" />
+    </LinearLayout>
+
     <!-- Konten Utama + State (LOADING / CONTENT / ERROR) -->
     <FrameLayout
         android:layout_width="match_parent"
@@ -484,19 +513,43 @@
             android:paddingVertical="@dimen/space_md">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPayOrder"
+                android:id="@+id/btnPayMidtrans"
                 style="@style/Widget.MyGadget.Button.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/button_height"
-                android:text="@string/order_action_pay" />
+                android:text="@string/order_action_pay_midtrans" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPayOrder"
+                style="@style/Widget.MyGadget.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="@string/order_action_pay_simulation" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCancelOrder"
                 style="@style/Widget.MyGadget.Button.TonalDanger"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/button_height"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_sm"
+                android:minHeight="@dimen/touch_target_min"
                 android:text="@string/order_action_cancel" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCheckPaymentStatus"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:fontFamily="sans-serif-medium"
+                android:minHeight="@dimen/touch_target_min"
+                android:text="@string/order_action_check_payment"
+                android:textColor="@color/primary_navy"
+                android:textSize="13.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

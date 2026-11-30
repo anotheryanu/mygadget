@@ -160,4 +160,14 @@ public interface ApiService {
     /** Batalkan pesanan (khusus pemilik, status menunggu_pembayaran -> dibatalkan, stok kembali). */
     @POST("api/orders/{id}/cancel")
     Call<ResponseBody> cancelOrder(@Path("id") int orderId);
+
+    /** Buat atau ambil ulang Snap token & redirect_url Midtrans (Sandbox) untuk pesanan. */
+    @Headers({"Accept: application/json"})
+    @POST("api/orders/{id}/midtrans")
+    Call<ResponseBody> createMidtransPayment(@Path("id") int orderId);
+
+    /** Sinkronkan status pembayaran pesanan dari Midtrans Status API ke server lokal. */
+    @Headers({"Accept: application/json"})
+    @POST("api/orders/{id}/payment-sync")
+    Call<ResponseBody> syncPayment(@Path("id") int orderId);
 }

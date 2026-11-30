@@ -1,11 +1,14 @@
 package com.mygadget.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -27,6 +30,7 @@ import com.mygadget.app.utils.TokenManager;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import okhttp3.ResponseBody;
@@ -35,7 +39,9 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Layar Detail Pesanan (GET api/orders/{id}, POST api/orders/{id}/pay, POST api/orders/{id}/cancel).
+ * Layar Detail Pesanan:
+ * GET api/orders/{id}, POST api/orders/{id}/midtrans, POST api/orders/{id}/payment-sync,
+ * POST api/orders/{id}/pay (simulasi), dan POST api/orders/{id}/cancel.
  */
 public class OrderDetailActivity extends AppCompatActivity {
 
@@ -45,7 +51,10 @@ public class OrderDetailActivity extends AppCompatActivity {
 
     private enum UiState { LOADING, CONTENT, ERROR }
 
+    private enum ActionType { NONE, MIDTRANS, SIMULASI, CANCEL }
+
     private View rootOrderDetail;
+    private View layoutSyncBanner;
     private SwipeRefreshLayout swipeRefresh;
     private ProgressBar progressDetail;
     private View layoutError;
@@ -65,9 +74,12 @@ public class OrderDetailActivity extends AppCompatActivity {
     private TextView tvTotalItems;
     private TextView tvGrandTotal;
 
+    private MaterialButton btnPayMidtrans;
     private MaterialButton btnPayOrder;
     private MaterialButton btnCancelOrder;
+    private MaterialButton btnCheckPaymentStatus;
     private Snackbar activeSnackbar;
+    private ActivityResultLauncher<Intent> paymentLauncher;
 
     private OrderItemAdapter itemAdapter;
     private final List<Map<String, Object>> orderItems = new ArrayList<>();
@@ -75,11 +87,15 @@ public class OrderDetailActivity extends AppCompatActivity {
     private ApiService apiService;
     private Call<ResponseBody> detailCall;
     private Call<ResponseBody> actionCall;
+    private Call<ResponseBody> syncCall;
 
     private int orderId = 0;
     private String currentStatus = "";
+    private String currentPaidVia = "";
+    private boolean midtransPending = false;
     private boolean hasLoadedContent = false;
     private boolean isActionRunning = false;
+    private boolean isSyncRunning = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,6 +103,7 @@ public class OrderDetailActivity extends AppCompatActivity {
         setContentView(R.layout.activity_order_detail);
 
         rootOrderDetail = findViewById(R.id.rootOrderDetail);
+        layoutSyncBanner = findViewById(R.id.layoutOrderSyncBanner);
         MaterialToolbar toolbar = findViewById(R.id.toolbarOrderDetail);
         toolbar.setNavigationOnClickListener(v -> finish());
         InsetsHelper.setDarkStatusBarIcons(this, true);
@@ -115,8 +132,19 @@ public class OrderDetailActivity extends AppCompatActivity {
         tvTotalItems = findViewById(R.id.tvDetailTotalItems);
         tvGrandTotal = findViewById(R.id.tvDetailGrandTotal);
 
+        btnPayMidtrans = findViewById(R.id.btnPayMidtrans);
         btnPayOrder = findViewById(R.id.btnPayOrder);
         btnCancelOrder = findViewById(R.id.btnCancelOrder);
+        btnCheckPaymentStatus = findViewById(R.id.btnCheckPaymentStatus);
+
+        paymentLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    // Sinkronisasi selalu dijalankan setiap kembali dari layar WebView (apa pun hasilnya)
+                    syncPaymentStatus();
+                }
+        );
 
         RecyclerView rvItems = findViewById(R.id.rvOrderDetailItems);
         rvItems.setLayoutManager(new LinearLayoutManager(this));
@@ -136,11 +164,17 @@ public class OrderDetailActivity extends AppCompatActivity {
         swipeRefresh.setOnRefreshListener(() -> loadOrderDetail(false));
         btnRetry.setOnClickListener(v -> loadOrderDetail(true));
 
+        btnPayMidtrans.setOnClickListener(v -> {
+            if (!isBusy()) executeMidtransPayment();
+        });
         btnPayOrder.setOnClickListener(v -> {
-            if (!isActionRunning) showPayConfirmDialog();
+            if (!isBusy()) showPayConfirmDialog();
         });
         btnCancelOrder.setOnClickListener(v -> {
-            if (!isActionRunning) showCancelConfirmDialog();
+            if (!isBusy()) showCancelConfirmDialog();
+        });
+        btnCheckPaymentStatus.setOnClickListener(v -> {
+            if (!isBusy()) syncPaymentStatus();
         });
 
         loadOrderDetail(true);
@@ -150,6 +184,10 @@ public class OrderDetailActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         InsetsHelper.setDarkStatusBarIcons(this, true);
+    }
+
+    private boolean isBusy() {
+        return isActionRunning || isSyncRunning;
     }
 
     private void loadOrderDetail(boolean showFullLoader) {
@@ -204,6 +242,8 @@ public class OrderDetailActivity extends AppCompatActivity {
     private void bindOrderDetail(@NonNull Map<String, Object> order) {
         String orderCode = ApiUtils.getString(order, "order_code", "#" + orderId);
         currentStatus = ApiUtils.getString(order, "status", "");
+        currentPaidVia = ApiUtils.getString(order, "paid_via", "");
+        midtransPending = Boolean.TRUE.equals(order.get("midtrans_pending"));
         String createdAt = ApiUtils.getString(order, "created_at", "");
         String paidAt = ApiUtils.getString(order, "paid_at", "");
         String paymentMethod = ApiUtils.getString(order, "payment_method", "");
@@ -250,11 +290,151 @@ public class OrderDetailActivity extends AppCompatActivity {
         layoutActions.setVisibility(canAct ? View.VISIBLE : View.GONE);
         if (canAct) {
             tvStatusNote.setVisibility(View.GONE);
+            btnCheckPaymentStatus.setVisibility(midtransPending ? View.VISIBLE : View.GONE);
+            updateButtonsEnabled();
         } else {
-            tvStatusNote.setText(OrderStatusHelper.getFriendlyStatusNote(this, currentStatus));
+            btnCheckPaymentStatus.setVisibility(View.GONE);
+            tvStatusNote.setText(OrderStatusHelper.getFriendlyStatusNote(this, currentStatus, currentPaidVia));
             tvStatusNote.setVisibility(View.VISIBLE);
         }
     }
+
+    // ---------------- BAYAR DENGAN MIDTRANS (No. 26) ----------------
+
+    private void executeMidtransPayment() {
+        if (isBusy()) return;
+        dismissSnackbar();
+        setActionLoading(true, ActionType.MIDTRANS);
+
+        if (actionCall != null) actionCall.cancel();
+        actionCall = apiService.createMidtransPayment(orderId);
+        actionCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                setActionLoading(false, ActionType.NONE);
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        Map<String, Object> body = ApiUtils.readJson(response.body());
+                        String redirectUrl = "";
+                        if (body != null && body.get("data") instanceof Map) {
+                            Map<String, Object> data = (Map<String, Object>) body.get("data");
+                            redirectUrl = ApiUtils.getString(data, "redirect_url", "").trim();
+                        }
+                        if (redirectUrl.toLowerCase(Locale.US).startsWith("https://")) {
+                            Intent intent = new Intent(OrderDetailActivity.this, PaymentWebViewActivity.class);
+                            intent.putExtra(PaymentWebViewActivity.EXTRA_REDIRECT_URL, redirectUrl);
+                            intent.putExtra(PaymentWebViewActivity.EXTRA_ORDER_ID, orderId);
+                            paymentLauncher.launch(intent);
+                        } else {
+                            showInfoSnackbar(getString(R.string.payment_invalid_url));
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Gagal parse respons Midtrans", e);
+                        showInfoSnackbar(getString(R.string.error_generic));
+                    }
+                } else {
+                    int code = response.code();
+                    Map<String, Object> err = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(err, "Gagal menyiapkan pembayaran Midtrans (HTTP " + code + ")");
+                    if (code == 503 || code == 502) {
+                        showInfoSnackbar(getString(R.string.order_midtrans_fallback_hint, msg));
+                    } else {
+                        showInfoSnackbar(msg);
+                        if (code == 409) {
+                            loadOrderDetail(false);
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                setActionLoading(false, ActionType.NONE);
+                Log.e(TAG, "Gagal koneksi Midtrans: " + t.getMessage());
+                showRetrySnackbar(getString(R.string.error_network), OrderDetailActivity.this::executeMidtransPayment);
+            }
+        });
+    }
+
+    // ---------------- SINKRONISASI STATUS PEMBAYARAN (No. 27) ----------------
+
+    private void syncPaymentStatus() {
+        // Cegah permintaan sinkronisasi tumpang-tindih (maksimal satu sync aktif pada satu waktu)
+        if (isSyncRunning) return;
+        isSyncRunning = true;
+        layoutSyncBanner.setVisibility(View.VISIBLE);
+        updateButtonsEnabled();
+
+        if (syncCall != null) syncCall.cancel();
+        syncCall = apiService.syncPayment(orderId);
+        syncCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isSyncRunning = false;
+                layoutSyncBanner.setVisibility(View.GONE);
+                updateButtonsEnabled();
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    String paymentState = "";
+                    try {
+                        Map<String, Object> body = ApiUtils.readJson(response.body());
+                        if (body != null && body.get("data") instanceof Map) {
+                            Map<String, Object> data = (Map<String, Object>) body.get("data");
+                            paymentState = ApiUtils.getString(data, "payment_state", "").trim().toLowerCase(Locale.US);
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Gagal parse respons payment-sync", e);
+                    }
+
+                    loadOrderDetail(false);
+                    switch (paymentState) {
+                        case "paid":
+                            showInfoSnackbar(getString(R.string.order_sync_paid));
+                            break;
+                        case "pending":
+                            showInfoSnackbar(getString(R.string.order_sync_pending));
+                            break;
+                        case "failed":
+                            showInfoSnackbar(getString(R.string.order_sync_failed));
+                            break;
+                        default:
+                            showInfoSnackbar(getString(R.string.order_sync_unknown));
+                            break;
+                    }
+                } else {
+                    int code = response.code();
+                    Map<String, Object> err = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(err, "Gagal memeriksa pembayaran (HTTP " + code + ")");
+                    if (code >= 400 && code < 500) {
+                        showInfoSnackbar(msg);
+                        loadOrderDetail(false);
+                    } else {
+                        showRetrySnackbar(msg, OrderDetailActivity.this::syncPaymentStatus);
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                isSyncRunning = false;
+                layoutSyncBanner.setVisibility(View.GONE);
+                updateButtonsEnabled();
+                Log.e(TAG, "Gagal koneksi payment-sync: " + t.getMessage());
+                showRetrySnackbar(getString(R.string.error_network), OrderDetailActivity.this::syncPaymentStatus);
+            }
+        });
+    }
+
+    // ---------------- BAYAR SIMULASI (No. 24) & BATAL (No. 25) ----------------
 
     private void showPayConfirmDialog() {
         new AlertDialog.Builder(this)
@@ -275,8 +455,8 @@ public class OrderDetailActivity extends AppCompatActivity {
     }
 
     private void executePayOrder() {
-        if (isActionRunning) return;
-        setActionLoading(true, true);
+        if (isBusy()) return;
+        setActionLoading(true, ActionType.SIMULASI);
 
         if (actionCall != null) actionCall.cancel();
         actionCall = apiService.payOrder(orderId);
@@ -284,7 +464,7 @@ public class OrderDetailActivity extends AppCompatActivity {
             @Override
             public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
-                setActionLoading(false, true);
+                setActionLoading(false, ActionType.NONE);
                 if (response.code() == 401) return;
 
                 if (response.isSuccessful()) {
@@ -303,7 +483,7 @@ public class OrderDetailActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
-                setActionLoading(false, true);
+                setActionLoading(false, ActionType.NONE);
                 Log.e(TAG, "Gagal bayar pesanan: " + t.getMessage());
                 showRetrySnackbar(getString(R.string.error_network), OrderDetailActivity.this::executePayOrder);
             }
@@ -311,8 +491,8 @@ public class OrderDetailActivity extends AppCompatActivity {
     }
 
     private void executeCancelOrder() {
-        if (isActionRunning) return;
-        setActionLoading(true, false);
+        if (isBusy()) return;
+        setActionLoading(true, ActionType.CANCEL);
 
         if (actionCall != null) actionCall.cancel();
         actionCall = apiService.cancelOrder(orderId);
@@ -320,7 +500,7 @@ public class OrderDetailActivity extends AppCompatActivity {
             @Override
             public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
-                setActionLoading(false, false);
+                setActionLoading(false, ActionType.NONE);
                 if (response.code() == 401) return;
 
                 if (response.isSuccessful()) {
@@ -339,27 +519,37 @@ public class OrderDetailActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
-                setActionLoading(false, false);
+                setActionLoading(false, ActionType.NONE);
                 Log.e(TAG, "Gagal batal pesanan: " + t.getMessage());
                 showRetrySnackbar(getString(R.string.error_network), OrderDetailActivity.this::executeCancelOrder);
             }
         });
     }
 
-    private void setActionLoading(boolean loading, boolean isPayAction) {
+    private void setActionLoading(boolean loading, ActionType type) {
         isActionRunning = loading;
-        btnPayOrder.setEnabled(!loading);
-        btnCancelOrder.setEnabled(!loading);
+        updateButtonsEnabled();
         if (loading) {
-            if (isPayAction) {
+            if (type == ActionType.MIDTRANS) {
+                btnPayMidtrans.setText(R.string.order_action_pay_midtrans_loading);
+            } else if (type == ActionType.SIMULASI) {
                 btnPayOrder.setText(R.string.order_action_processing);
-            } else {
+            } else if (type == ActionType.CANCEL) {
                 btnCancelOrder.setText(R.string.order_action_processing);
             }
         } else {
-            btnPayOrder.setText(R.string.order_action_pay);
+            btnPayMidtrans.setText(R.string.order_action_pay_midtrans);
+            btnPayOrder.setText(R.string.order_action_pay_simulation);
             btnCancelOrder.setText(R.string.order_action_cancel);
         }
+    }
+
+    private void updateButtonsEnabled() {
+        boolean enabled = !isBusy();
+        btnPayMidtrans.setEnabled(enabled);
+        btnPayOrder.setEnabled(enabled);
+        btnCancelOrder.setEnabled(enabled);
+        btnCheckPaymentStatus.setEnabled(enabled);
     }
 
     private void handleLoadError(String message) {
@@ -414,6 +604,10 @@ public class OrderDetailActivity extends AppCompatActivity {
         if (actionCall != null) {
             actionCall.cancel();
             actionCall = null;
+        }
+        if (syncCall != null) {
+            syncCall.cancel();
+            syncCall = null;
         }
     }
 }

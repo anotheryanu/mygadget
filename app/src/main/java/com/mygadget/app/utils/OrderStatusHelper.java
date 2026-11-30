@@ -76,9 +76,22 @@ public final class OrderStatusHelper {
     /** Keterangan ramah untuk status selain menunggu_pembayaran (saat tombol aksi disembunyikan). */
     @NonNull
     public static String getFriendlyStatusNote(@NonNull Context ctx, @Nullable String rawStatus) {
+        return getFriendlyStatusNote(ctx, rawStatus, null);
+    }
+
+    /** Keterangan ramah dengan dukungan asal pelunasan paid_via ("midtrans" / "simulasi" / null). */
+    @NonNull
+    public static String getFriendlyStatusNote(@NonNull Context ctx, @Nullable String rawStatus, @Nullable String paidVia) {
         String status = rawStatus != null ? rawStatus.trim() : "";
+        String via = paidVia != null ? paidVia.trim() : "";
         switch (status) {
             case STATUS_PAID:
+                if ("midtrans".equalsIgnoreCase(via)) {
+                    return ctx.getString(R.string.order_note_paid_midtrans);
+                }
+                if ("simulasi".equalsIgnoreCase(via)) {
+                    return ctx.getString(R.string.order_note_paid_simulasi);
+                }
                 return ctx.getString(R.string.order_note_paid);
             case STATUS_SHIPPED:
                 return ctx.getString(R.string.order_note_shipped);
