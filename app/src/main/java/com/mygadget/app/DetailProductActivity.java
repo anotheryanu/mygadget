@@ -13,6 +13,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -22,6 +24,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.mygadget.app.adapters.ProductAdapter;
+import com.mygadget.app.adapters.ReviewAdapter;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
 import com.mygadget.app.utils.ApiUtils;
@@ -53,10 +56,24 @@ public class DetailProductActivity extends AppCompatActivity {
     private ProgressBar progressDetail;
     private Snackbar activeSnackbar;
 
+    // Section Ulasan
+    private View dividerDetailReviews;
+    private View sectionDetailReviews;
+    private ProgressBar progressDetailReviews;
+    private TextView tvDetailRatingAvg;
+    private TextView tvDetailRatingCount;
+    private LinearLayout layoutDetailRatingDistribution;
+    private MaterialButton btnDetailWriteReview;
+    private TextView tvDetailReviewPolicy;
+    private LinearLayout layoutDetailLatestReviews;
+    private TextView tvDetailReviewsEmpty;
+    private MaterialButton btnDetailSeeAllReviews;
+
     private TokenManager tokenManager;
     private ApiService apiService;
 
     private int productId;
+    private String productName = "";
     private int productStock = 0;
     private boolean isProductLoaded = false;
     private boolean isAddingToCart = false;
@@ -64,11 +81,16 @@ public class DetailProductActivity extends AppCompatActivity {
     private boolean isFavorite = false;
     private boolean isCheckingFavorite = false;
     private boolean isTogglingFavorite = false;
+    private boolean hasLoadedReviewsOnce = false;
+    private boolean hasReviewContent = false;
+    private Map<String, Object> myReviewData = null;
 
     private Call<ResponseBody> detailCall;
     private Call<ResponseBody> favoriteCheckCall;
     private Call<ResponseBody> favoriteActionCall;
     private Call<ResponseBody> cartActionCall;
+    private Call<ResponseBody> reviewsCall;
+    private ActivityResultLauncher<Intent> reviewActivityLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -98,8 +120,29 @@ public class DetailProductActivity extends AppCompatActivity {
         btnAddToCart = findViewById(R.id.btnAddToCart);
         progressDetail = findViewById(R.id.progressDetail);
 
+        dividerDetailReviews = findViewById(R.id.dividerDetailReviews);
+        sectionDetailReviews = findViewById(R.id.sectionDetailReviews);
+        progressDetailReviews = findViewById(R.id.progressDetailReviews);
+        tvDetailRatingAvg = findViewById(R.id.tvDetailRatingAvg);
+        tvDetailRatingCount = findViewById(R.id.tvDetailRatingCount);
+        layoutDetailRatingDistribution = findViewById(R.id.layoutDetailRatingDistribution);
+        btnDetailWriteReview = findViewById(R.id.btnDetailWriteReview);
+        tvDetailReviewPolicy = findViewById(R.id.tvDetailReviewPolicy);
+        layoutDetailLatestReviews = findViewById(R.id.layoutDetailLatestReviews);
+        tvDetailReviewsEmpty = findViewById(R.id.tvDetailReviewsEmpty);
+        btnDetailSeeAllReviews = findViewById(R.id.btnDetailSeeAllReviews);
+
         tokenManager = new TokenManager(this);
         apiService = ApiClient.getClient(tokenManager).create(ApiService.class);
+
+        reviewActivityLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (!isFinishing() && !isDestroyed() && productId > 0) {
+                        loadProductReviews();
+                    }
+                }
+        );
 
         productId = getIntent().getIntExtra("product_id", 0);
         int hintedFavoriteId = getIntent().getIntExtra(ProductAdapter.KEY_FAVORITE_ID, 0);
@@ -115,12 +158,19 @@ public class DetailProductActivity extends AppCompatActivity {
         if (btnTopFavorite != null) {
             btnTopFavorite.setOnClickListener(v -> toggleFavorite());
         }
+        if (btnDetailWriteReview != null) {
+            btnDetailWriteReview.setOnClickListener(v -> openReviewForm());
+        }
+        if (btnDetailSeeAllReviews != null) {
+            btnDetailSeeAllReviews.setOnClickListener(v -> openAllReviews());
+        }
         View btnRetry = findViewById(R.id.btnDetailRetry);
         if (btnRetry != null) {
             btnRetry.setOnClickListener(v -> {
                 if (productId > 0) {
                     loadProductDetail(productId);
                     checkFavoriteStatus(1);
+                    loadProductReviews();
                 }
             });
         }
@@ -130,9 +180,19 @@ public class DetailProductActivity extends AppCompatActivity {
         if (productId > 0) {
             loadProductDetail(productId);
             checkFavoriteStatus(1);
+            loadProductReviews();
         } else {
             Toast.makeText(this, "ID Produk tidak valid", Toast.LENGTH_SHORT).show();
             finish();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        InsetsHelper.setDarkStatusBarIcons(this, true);
+        if (hasLoadedReviewsOnce && productId > 0) {
+            loadProductReviews();
         }
     }
 
@@ -508,6 +568,7 @@ public class DetailProductActivity extends AppCompatActivity {
 
                             String category = ApiUtils.getString(data, "category", "Gadget");
                             String name = ApiUtils.getString(data, "name", "-");
+                            productName = name;
                             String brand = ApiUtils.getString(data, "brand", "-");
                             String desc = ApiUtils.getString(data, "description", "-");
                             if (desc.trim().isEmpty()) desc = "-";
@@ -636,6 +697,199 @@ public class DetailProductActivity extends AppCompatActivity {
         return R.drawable.ic_spec_info;
     }
 
+    // ---------------- ULASAN PRODUK ----------------
+
+    private void loadProductReviews() {
+        if (productId <= 0 || sectionDetailReviews == null) return;
+        hasLoadedReviewsOnce = true;
+
+        if (dividerDetailReviews != null) dividerDetailReviews.setVisibility(View.VISIBLE);
+        sectionDetailReviews.setVisibility(View.VISIBLE);
+        if (progressDetailReviews != null) progressDetailReviews.setVisibility(View.VISIBLE);
+
+        if (reviewsCall != null) {
+            reviewsCall.cancel();
+        }
+        reviewsCall = apiService.getProductReviews(productId, 1, 3);
+        reviewsCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDetailReviews != null) progressDetailReviews.setVisibility(View.GONE);
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful() && response.body() != null) {
+                    try {
+                        Map<String, Object> body = ApiUtils.readJson(response.body());
+                        if (body != null) {
+                            bindReviewSection(body);
+                            hasReviewContent = true;
+                            return;
+                        }
+                    } catch (Exception e) {
+                        if (BuildConfig.DEBUG) {
+                            Log.e("DETAIL_API", "Gagal parse ulasan produk: " + e.getMessage());
+                        }
+                    }
+                }
+                handleReviewsLoadFailure();
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDetailReviews != null) progressDetailReviews.setVisibility(View.GONE);
+                handleReviewsLoadFailure();
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void bindReviewSection(@NonNull Map<String, Object> body) {
+        if (dividerDetailReviews != null) dividerDetailReviews.setVisibility(View.VISIBLE);
+        if (sectionDetailReviews != null) sectionDetailReviews.setVisibility(View.VISIBLE);
+
+        Map<String, Object> summary = body.get("summary") instanceof Map
+                ? (Map<String, Object>) body.get("summary")
+                : null;
+
+        int count = summary != null ? ApiUtils.getInt(summary, "count") : 0;
+        double average = summary != null ? ApiUtils.getDouble(summary, "average", 0.0) : 0.0;
+        boolean canReview = summary != null && Boolean.TRUE.equals(summary.get("can_review"));
+        myReviewData = (summary != null && summary.get("my_review") instanceof Map)
+                ? (Map<String, Object>) summary.get("my_review")
+                : null;
+
+        Locale localeID = Locale.forLanguageTag("id-ID");
+        if (tvDetailRatingAvg != null) {
+            tvDetailRatingAvg.setText(count > 0 && average > 0.0
+                    ? String.format(localeID, "%.1f", average)
+                    : "-");
+        }
+        if (tvDetailRatingCount != null) {
+            tvDetailRatingCount.setText(count > 0
+                    ? getString(R.string.review_count_label, count)
+                    : getString(R.string.review_no_reviews_short));
+        }
+
+        // Bar distribusi bintang 5 ke 1
+        if (layoutDetailRatingDistribution != null) {
+            layoutDetailRatingDistribution.removeAllViews();
+            Map<String, Object> dist = (summary != null && summary.get("distribution") instanceof Map)
+                    ? (Map<String, Object>) summary.get("distribution")
+                    : null;
+            LayoutInflater inflater = LayoutInflater.from(this);
+            for (int star = 5; star >= 1; star--) {
+                View row = inflater.inflate(R.layout.item_rating_bar_row, layoutDetailRatingDistribution, false);
+                TextView tvStar = row.findViewById(R.id.tvDistStarLabel);
+                ProgressBar pbDist = row.findViewById(R.id.progressDistBar);
+                TextView tvCount = row.findViewById(R.id.tvDistCount);
+
+                int starCount = dist != null ? ApiUtils.getInt(dist, String.valueOf(star)) : 0;
+                int pct = count > 0 ? Math.round((starCount * 100f) / count) : 0;
+
+                tvStar.setText(String.valueOf(star));
+                pbDist.setProgress(pct);
+                tvCount.setText(String.valueOf(starCount));
+                layoutDetailRatingDistribution.addView(row);
+            }
+        }
+
+        // Tombol Tulis / Edit Ulasanmu atau keterangan pembeli
+        if (myReviewData != null && ApiUtils.getInt(myReviewData, "id") > 0) {
+            if (btnDetailWriteReview != null) {
+                btnDetailWriteReview.setText(R.string.review_edit_mine_action);
+                btnDetailWriteReview.setVisibility(View.VISIBLE);
+            }
+            if (tvDetailReviewPolicy != null) tvDetailReviewPolicy.setVisibility(View.GONE);
+        } else if (canReview) {
+            if (btnDetailWriteReview != null) {
+                btnDetailWriteReview.setText(R.string.review_write_action);
+                btnDetailWriteReview.setVisibility(View.VISIBLE);
+            }
+            if (tvDetailReviewPolicy != null) tvDetailReviewPolicy.setVisibility(View.GONE);
+        } else {
+            if (btnDetailWriteReview != null) btnDetailWriteReview.setVisibility(View.GONE);
+            if (tvDetailReviewPolicy != null) tvDetailReviewPolicy.setVisibility(View.VISIBLE);
+        }
+
+        // 3 ulasan terbaru
+        if (layoutDetailLatestReviews != null) {
+            layoutDetailLatestReviews.removeAllViews();
+            List<?> rawList = body.get("data") instanceof List ? (List<?>) body.get("data") : null;
+            int rendered = 0;
+            if (rawList != null) {
+                LayoutInflater inflater = LayoutInflater.from(this);
+                for (Object obj : rawList) {
+                    if (rendered >= 3) break;
+                    if (!(obj instanceof Map)) continue;
+                    View itemView = inflater.inflate(R.layout.item_review, layoutDetailLatestReviews, false);
+                    ReviewAdapter.ViewHolder holder = new ReviewAdapter.ViewHolder(itemView);
+                    ReviewAdapter.bindReviewView(this, holder, (Map<String, Object>) obj, false, null);
+                    layoutDetailLatestReviews.addView(itemView);
+                    rendered++;
+                }
+            }
+            if (tvDetailReviewsEmpty != null) {
+                tvDetailReviewsEmpty.setVisibility(rendered == 0 ? View.VISIBLE : View.GONE);
+            }
+        }
+
+        if (btnDetailSeeAllReviews != null) {
+            btnDetailSeeAllReviews.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Gagal memuat ulasan tidak boleh mengganggu tampilan detail produk. */
+    private void handleReviewsLoadFailure() {
+        if (!hasReviewContent) {
+            if (dividerDetailReviews != null) dividerDetailReviews.setVisibility(View.GONE);
+            if (sectionDetailReviews != null) sectionDetailReviews.setVisibility(View.GONE);
+        }
+        if (isProductLoaded) {
+            showReviewsRetrySnackbar();
+        }
+    }
+
+    private void showReviewsRetrySnackbar() {
+        if (isFinishing() || isDestroyed()) return;
+        View anchor = findViewById(android.R.id.content);
+        if (anchor == null) return;
+        if (activeSnackbar != null) {
+            activeSnackbar.dismiss();
+            activeSnackbar = null;
+        }
+        activeSnackbar = Snackbar.make(anchor, R.string.review_load_error, Snackbar.LENGTH_LONG)
+                .setAction(R.string.action_retry, v -> loadProductReviews());
+        if (layoutDetailBottomBar != null) {
+            activeSnackbar.setAnchorView(layoutDetailBottomBar);
+        }
+        activeSnackbar.show();
+    }
+
+    private void openReviewForm() {
+        Intent intent = new Intent(this, ReviewFormActivity.class);
+        intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_ID, productId);
+        intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_NAME, productName);
+        if (myReviewData != null) {
+            int existingId = ApiUtils.getInt(myReviewData, "id");
+            if (existingId > 0) {
+                intent.putExtra(ReviewFormActivity.EXTRA_REVIEW_ID, existingId);
+                intent.putExtra(ReviewFormActivity.EXTRA_RATING, ApiUtils.getInt(myReviewData, "rating"));
+                intent.putExtra(ReviewFormActivity.EXTRA_COMMENT, ApiUtils.getString(myReviewData, "comment", ""));
+            }
+        }
+        reviewActivityLauncher.launch(intent);
+    }
+
+    private void openAllReviews() {
+        Intent intent = new Intent(this, ProductReviewsActivity.class);
+        intent.putExtra(ProductReviewsActivity.EXTRA_PRODUCT_ID, productId);
+        intent.putExtra(ProductReviewsActivity.EXTRA_PRODUCT_NAME, productName);
+        reviewActivityLauncher.launch(intent);
+    }
+
     @Override
     protected void onDestroy() {
         if (detailCall != null) {
@@ -653,6 +907,10 @@ public class DetailProductActivity extends AppCompatActivity {
         if (cartActionCall != null) {
             cartActionCall.cancel();
             cartActionCall = null;
+        }
+        if (reviewsCall != null) {
+            reviewsCall.cancel();
+            reviewsCall = null;
         }
         if (activeSnackbar != null) {
             activeSnackbar.dismiss();

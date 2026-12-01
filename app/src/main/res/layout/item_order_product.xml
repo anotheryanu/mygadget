@@ -4,73 +4,92 @@
     android:id="@+id/rootOrderItem"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:paddingVertical="@dimen/space_sm">
 
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        app:cardBackgroundColor="@color/surface_subtle"
-        app:cardCornerRadius="@dimen/radius_sm"
-        app:cardElevation="0dp"
-        app:strokeColor="@color/border_default"
-        app:strokeWidth="@dimen/stroke_thin">
-
-        <ImageView
-            android:id="@+id/imgOrderItem"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/cart_product_image_desc"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_image_placeholder" />
-    </com.google.android.material.card.MaterialCardView>
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/space_md"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            app:cardBackgroundColor="@color/surface_subtle"
+            app:cardCornerRadius="@dimen/radius_sm"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/border_default"
+            app:strokeWidth="@dimen/stroke_thin">
+
+            <ImageView
+                android:id="@+id/imgOrderItem"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/cart_product_image_desc"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_image_placeholder" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/space_md"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvOrderItemName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="2"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvOrderItemQtyPrice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_caption" />
+
+            <TextView
+                android:id="@+id/tvOrderItemDeletedNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/order_detail_product_deleted"
+                android:textColor="@color/text_hint"
+                android:textSize="11sp"
+                android:textStyle="italic"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/tvOrderItemName"
-            android:layout_width="match_parent"
+            android:id="@+id/tvOrderItemSubtotal"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/primary_navy"
             android:textSize="@dimen/text_body"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvOrderItemQtyPrice"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_caption" />
-
-        <TextView
-            android:id="@+id/tvOrderItemDeletedNote"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/order_detail_product_deleted"
-            android:textColor="@color/text_hint"
-            android:textSize="11sp"
-            android:textStyle="italic"
-            android:visibility="gone" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvOrderItemSubtotal"
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnOrderItemReview"
+        style="@style/Widget.MyGadget.Button.Outlined"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-medium"
-        android:textColor="@color/primary_navy"
-        android:textSize="@dimen/text_body"
-        android:textStyle="bold" />
+        android:layout_gravity="end"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:paddingHorizontal="16dp"
+        android:text="@string/order_item_write_review"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
 </LinearLayout>

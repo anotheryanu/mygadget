@@ -188,4 +188,26 @@ public interface ApiService {
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @PUT("api/admin/orders/{id}/status")
     Call<ResponseBody> updateAdminOrderStatus(@Path("id") int orderId, @Body Map<String, Object> body);
+
+    // ================= ULASAN PRODUK =================
+
+    /** Daftar ulasan produk berhalaman beserta ringkasan rating & distribusi. */
+    @GET("api/products/{id}/reviews")
+    Call<ResponseBody> getProductReviews(@Path("id") int productId,
+                                         @Query("page") int page,
+                                         @Query("limit") int limit);
+
+    /** Kirim ulasan baru untuk produk (pembeli pesanan selesai). Body: rating (1..5), comment. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @POST("api/products/{id}/reviews")
+    Call<ResponseBody> createReview(@Path("id") int productId, @Body Map<String, Object> body);
+
+    /** Edit ulasan milik sendiri. Body: rating (1..5), comment. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/reviews/{id}")
+    Call<ResponseBody> updateReview(@Path("id") int reviewId, @Body Map<String, Object> body);
+
+    /** Hapus ulasan (pemilik atau admin). */
+    @DELETE("api/reviews/{id}")
+    Call<ResponseBody> deleteReview(@Path("id") int reviewId);
 }

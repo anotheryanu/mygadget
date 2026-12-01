@@ -11,11 +11,14 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.button.MaterialButton;
 import com.mygadget.app.DetailProductActivity;
 import com.mygadget.app.R;
+import com.mygadget.app.ReviewFormActivity;
 import com.mygadget.app.utils.ApiUtils;
 
 import java.util.List;
@@ -28,9 +31,16 @@ import java.util.Map;
  */
 public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.ViewHolder> {
 
+    public interface OnReviewItemClickListener {
+        void onReviewItemClick(int productId, @NonNull String productName);
+    }
+
     private final Context context;
     private final List<Map<String, Object>> items;
     private final int selectableBgResId;
+    private boolean allowReview = false;
+    @Nullable
+    private OnReviewItemClickListener reviewClickListener;
 
     public OrderItemAdapter(Context context, List<Map<String, Object>> items) {
         this.context = context;
@@ -38,6 +48,14 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
         TypedValue outValue = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outValue, true);
         this.selectableBgResId = outValue.resourceId;
+    }
+
+    public void setAllowReview(boolean allowReview) {
+        this.allowReview = allowReview;
+    }
+
+    public void setOnReviewItemClickListener(@Nullable OnReviewItemClickListener listener) {
+        this.reviewClickListener = listener;
     }
 
     @NonNull
@@ -88,12 +106,32 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
                 intent.putExtra("product_id", productId);
                 context.startActivity(intent);
             });
+            if (allowReview && holder.btnReview != null) {
+                holder.btnReview.setVisibility(View.VISIBLE);
+                holder.btnReview.setOnClickListener(v -> {
+                    if (reviewClickListener != null) {
+                        reviewClickListener.onReviewItemClick(productId, productName);
+                    } else {
+                        Intent intent = new Intent(context, ReviewFormActivity.class);
+                        intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_ID, productId);
+                        intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_NAME, productName);
+                        context.startActivity(intent);
+                    }
+                });
+            } else if (holder.btnReview != null) {
+                holder.btnReview.setVisibility(View.GONE);
+                holder.btnReview.setOnClickListener(null);
+            }
         } else {
             holder.tvDeletedNote.setVisibility(View.VISIBLE);
             holder.itemView.setBackground(null);
             holder.itemView.setOnClickListener(null);
             holder.itemView.setClickable(false);
             holder.itemView.setFocusable(false);
+            if (holder.btnReview != null) {
+                holder.btnReview.setVisibility(View.GONE);
+                holder.btnReview.setOnClickListener(null);
+            }
         }
     }
 
@@ -116,6 +154,7 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
         final TextView tvQtyPrice;
         final TextView tvDeletedNote;
         final TextView tvSubtotal;
+        final MaterialButton btnReview;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -124,6 +163,7 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
             tvQtyPrice = itemView.findViewById(R.id.tvOrderItemQtyPrice);
             tvDeletedNote = itemView.findViewById(R.id.tvOrderItemDeletedNote);
             tvSubtotal = itemView.findViewById(R.id.tvOrderItemSubtotal);
+            btnReview = itemView.findViewById(R.id.btnOrderItemReview);
         }
     }
 }

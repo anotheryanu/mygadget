@@ -161,6 +161,12 @@ public class OrderDetailActivity extends AppCompatActivity {
         RecyclerView rvItems = findViewById(R.id.rvOrderDetailItems);
         rvItems.setLayoutManager(new LinearLayoutManager(this));
         itemAdapter = new OrderItemAdapter(this, orderItems);
+        itemAdapter.setOnReviewItemClickListener((pid, pname) -> {
+            Intent intent = new Intent(OrderDetailActivity.this, ReviewFormActivity.class);
+            intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_ID, pid);
+            intent.putExtra(ReviewFormActivity.EXTRA_PRODUCT_NAME, pname);
+            startActivity(intent);
+        });
         rvItems.setAdapter(itemAdapter);
 
         TokenManager tokenManager = new TokenManager(this);
@@ -295,6 +301,7 @@ public class OrderDetailActivity extends AppCompatActivity {
                 }
             }
         }
+        itemAdapter.setAllowReview(OrderStatusHelper.STATUS_DONE.equals(currentStatus));
         itemAdapter.notifyDataSetChanged();
 
         renderStatusTimeline(order.get("status_history"));

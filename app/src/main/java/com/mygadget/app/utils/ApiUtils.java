@@ -88,6 +88,19 @@ public final class ApiUtils {
         return 0L;
     }
 
+    public static double getDouble(Map<String, Object> map, String key, double fallback) {
+        if (map == null) return fallback;
+        Object value = map.get(key);
+        if (value instanceof Number) return ((Number) value).doubleValue();
+        if (value != null) {
+            try {
+                return Double.parseDouble(value.toString().trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return fallback;
+    }
+
     /** Ambil "message" + detail "errors" agar pesan validasi backend bisa ditampilkan utuh. */
     public static String errorMessage(Map<String, Object> map, String fallback) {
         if (map == null) return fallback;

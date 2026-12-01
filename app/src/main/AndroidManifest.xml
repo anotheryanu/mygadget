@@ -52,6 +52,15 @@
             android:exported="false" />
 
         <activity
+            android:name=".ProductReviewsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReviewFormActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".CartActivity"
             android:exported="false" />
 

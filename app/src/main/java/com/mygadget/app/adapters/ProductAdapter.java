@@ -9,6 +9,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -114,6 +115,25 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ViewHold
 
             holder.tvStockBadge.setVisibility(hasStockField && stock <= 0 ? View.VISIBLE : View.GONE);
 
+            // Rating ringkas produk (aman bila field avg_rating / review_count belum ada)
+            if (holder.tvRating != null) {
+                int reviewCount = ApiUtils.getInt(product, "review_count");
+                double avgRating = ApiUtils.getDouble(product, "avg_rating", 0.0);
+                if (reviewCount > 0 && avgRating > 0.0) {
+                    if (holder.imgStar != null) holder.imgStar.setVisibility(View.VISIBLE);
+                    String avgFormatted = String.format(localeID, "%.1f", avgRating);
+                    holder.tvRating.setText(holder.itemView.getContext().getString(
+                            R.string.review_rating_compact, avgFormatted, reviewCount));
+                    holder.tvRating.setTextColor(ContextCompat.getColor(
+                            holder.itemView.getContext(), R.color.text_primary));
+                } else {
+                    if (holder.imgStar != null) holder.imgStar.setVisibility(View.GONE);
+                    holder.tvRating.setText(R.string.review_no_reviews_short);
+                    holder.tvRating.setTextColor(ContextCompat.getColor(
+                            holder.itemView.getContext(), R.color.text_hint));
+                }
+            }
+
             String imageUrl = ApiUtils.getString(product, "image_url", "");
             if (!imageUrl.isEmpty()) {
                 Glide.with(holder.itemView.getContext())
@@ -194,17 +214,20 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ViewHold
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
         final ImageView imgProduct;
+        final ImageView imgStar;
         final ImageButton btnCardFavorite;
-        final TextView tvName, tvBrand, tvPrice, tvStockBadge;
+        final TextView tvName, tvBrand, tvPrice, tvStockBadge, tvRating;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             imgProduct = itemView.findViewById(R.id.imgProduct);
+            imgStar = itemView.findViewById(R.id.imgProductStar);
             btnCardFavorite = itemView.findViewById(R.id.btnCardFavorite);
             tvName = itemView.findViewById(R.id.tvProductName);
             tvBrand = itemView.findViewById(R.id.tvProductBrand);
             tvPrice = itemView.findViewById(R.id.tvProductPrice);
             tvStockBadge = itemView.findViewById(R.id.tvProductStockBadge);
+            tvRating = itemView.findViewById(R.id.tvProductRating);
         }
     }
 }

@@ -211,4 +211,40 @@
     <string name="admin_order_confirm_ok">Ya, Lanjutkan</string>
     <string name="admin_order_update_success">Status pesanan berhasil diperbarui menjadi %1$s</string>
     <string name="admin_access_denied">Akses ditolak (khusus admin)</string>
+
+    <!-- Ulasan & Rating Produk -->
+    <string name="review_section_title">Ulasan</string>
+    <string name="review_no_reviews_short">Belum ada ulasan</string>
+    <string name="review_no_reviews_detail">Belum ada ulasan untuk produk ini.</string>
+    <string name="review_count_label">%1$d ulasan</string>
+    <string name="review_rating_compact">%1$s (%2$d)</string>
+    <string name="review_star_desc">Ikon bintang rating</string>
+    <string name="review_rating_bar_desc">Rating bintang produk</string>
+    <string name="review_rating_out_of">%1$d dari 5 bintang</string>
+    <string name="review_see_all">Lihat semua ulasan</string>
+    <string name="review_write_action">Tulis Ulasan</string>
+    <string name="review_edit_mine_action">Edit Ulasanmu</string>
+    <string name="review_policy_buyer_only">Hanya pembeli dengan pesanan selesai yang dapat mengulas</string>
+    <string name="review_mine_badge">Ulasanmu</string>
+    <string name="review_action_edit">Edit</string>
+    <string name="review_action_delete">Hapus</string>
+    <string name="review_list_title">Semua Ulasan</string>
+    <string name="review_empty_title">Belum ada ulasan</string>
+    <string name="review_empty_desc">Jadilah pembeli pertama yang membagikan pengalaman menggunakan produk ini.</string>
+    <string name="review_delete_confirm_title">Hapus Ulasan</string>
+    <string name="review_delete_confirm_msg">Apakah kamu yakin ingin menghapus ulasan ini?</string>
+    <string name="review_delete_confirm_ok">Hapus</string>
+    <string name="review_delete_success">Ulasan berhasil dihapus</string>
+    <string name="review_form_title_create">Tulis Ulasan</string>
+    <string name="review_form_title_edit">Edit Ulasan</string>
+    <string name="review_form_rating_label">Beri rating untuk produk ini</string>
+    <string name="review_form_rating_hint">Ketuk bintang 1 sampai 5</string>
+    <string name="review_form_comment_hint">Tulis ulasan (opsional, maks. 1000 karakter)</string>
+    <string name="review_form_save">Simpan</string>
+    <string name="review_form_saving">Menyimpan…</string>
+    <string name="review_form_rating_required">Pilih rating bintang 1 sampai 5 terlebih dahulu</string>
+    <string name="review_form_comment_too_long">Komentar maksimal 1000 karakter</string>
+    <string name="review_form_save_success">Ulasan berhasil disimpan</string>
+    <string name="review_load_error">Gagal memuat ulasan produk</string>
+    <string name="order_item_write_review">Beri Ulasan</string>
 </resources>
