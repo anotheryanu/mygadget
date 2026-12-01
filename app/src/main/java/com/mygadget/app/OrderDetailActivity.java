@@ -1,9 +1,12 @@
 package com.mygadget.app;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -13,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -51,7 +55,7 @@ public class OrderDetailActivity extends AppCompatActivity {
 
     private enum UiState { LOADING, CONTENT, ERROR }
 
-    private enum ActionType { NONE, MIDTRANS, SIMULASI, CANCEL }
+    private enum ActionType { NONE, MIDTRANS, SIMULASI, CANCEL, COMPLETE }
 
     private View rootOrderDetail;
     private View layoutSyncBanner;
@@ -60,6 +64,9 @@ public class OrderDetailActivity extends AppCompatActivity {
     private View layoutError;
     private TextView tvError;
     private View layoutActions;
+    private View groupWaitingActions;
+    private View cardOrderTimeline;
+    private LinearLayout containerOrderTimeline;
 
     private TextView tvOrderCode;
     private TextView tvOrderStatus;
@@ -78,6 +85,7 @@ public class OrderDetailActivity extends AppCompatActivity {
     private MaterialButton btnPayOrder;
     private MaterialButton btnCancelOrder;
     private MaterialButton btnCheckPaymentStatus;
+    private MaterialButton btnCompleteOrder;
     private Snackbar activeSnackbar;
     private ActivityResultLauncher<Intent> paymentLauncher;
 
@@ -115,6 +123,9 @@ public class OrderDetailActivity extends AppCompatActivity {
         tvError = findViewById(R.id.tvOrderDetailError);
         View btnRetry = findViewById(R.id.btnOrderDetailRetry);
         layoutActions = findViewById(R.id.layoutOrderDetailActions);
+        groupWaitingActions = findViewById(R.id.groupOrderWaitingActions);
+        cardOrderTimeline = findViewById(R.id.cardOrderTimeline);
+        containerOrderTimeline = findViewById(R.id.containerOrderTimeline);
 
         InsetsHelper.applyBottomNavBarInset(layoutActions);
         InsetsHelper.applyBottomNavBarInset(findViewById(R.id.scrollOrderDetail));
@@ -136,6 +147,7 @@ public class OrderDetailActivity extends AppCompatActivity {
         btnPayOrder = findViewById(R.id.btnPayOrder);
         btnCancelOrder = findViewById(R.id.btnCancelOrder);
         btnCheckPaymentStatus = findViewById(R.id.btnCheckPaymentStatus);
+        btnCompleteOrder = findViewById(R.id.btnCompleteOrder);
 
         paymentLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -175,6 +187,9 @@ public class OrderDetailActivity extends AppCompatActivity {
         });
         btnCheckPaymentStatus.setOnClickListener(v -> {
             if (!isBusy()) syncPaymentStatus();
+        });
+        btnCompleteOrder.setOnClickListener(v -> {
+            if (!isBusy()) showCompleteConfirmDialog();
         });
 
         loadOrderDetail(true);
@@ -282,20 +297,109 @@ public class OrderDetailActivity extends AppCompatActivity {
         }
         itemAdapter.notifyDataSetChanged();
 
+        renderStatusTimeline(order.get("status_history"));
         updateActionVisibility();
     }
 
+    /** Merender daftar vertikal timeline Lacak Pesanan (lama di atas, terbaru/saat ini di bawah). */
+    @SuppressWarnings("unchecked")
+    private void renderStatusTimeline(@Nullable Object rawHistory) {
+        containerOrderTimeline.removeAllViews();
+        if (!(rawHistory instanceof List)) {
+            cardOrderTimeline.setVisibility(View.GONE);
+            return;
+        }
+
+        List<Map<String, Object>> history = new ArrayList<>();
+        for (Object obj : (List<?>) rawHistory) {
+            if (obj instanceof Map) {
+                history.add((Map<String, Object>) obj);
+            }
+        }
+
+        if (history.isEmpty()) {
+            cardOrderTimeline.setVisibility(View.GONE);
+            return;
+        }
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        int count = history.size();
+        for (int i = 0; i < count; i++) {
+            Map<String, Object> entry = history.get(i);
+            boolean isFirst = (i == 0);
+            boolean isLast = (i == count - 1);
+
+            View row = inflater.inflate(R.layout.item_order_timeline, containerOrderTimeline, false);
+            View lineTop = row.findViewById(R.id.viewTimelineLineTop);
+            View dot = row.findViewById(R.id.viewTimelineDot);
+            View lineBottom = row.findViewById(R.id.viewTimelineLineBottom);
+            View layoutText = row.findViewById(R.id.layoutTimelineText);
+            TextView tvRowStatus = row.findViewById(R.id.tvTimelineStatus);
+            TextView tvCurrentBadge = row.findViewById(R.id.tvTimelineCurrentBadge);
+            TextView tvRowTime = row.findViewById(R.id.tvTimelineTime);
+            TextView tvRowNote = row.findViewById(R.id.tvTimelineNote);
+
+            lineTop.setVisibility(isFirst ? View.INVISIBLE : View.VISIBLE);
+            lineBottom.setVisibility(isLast ? View.INVISIBLE : View.VISIBLE);
+
+            String entryStatus = ApiUtils.getString(entry, "status", "");
+            String entryActor = ApiUtils.getString(entry, "actor_role", "");
+            String entryTime = ApiUtils.getString(entry, "created_at", "");
+            String entryNote = ApiUtils.getString(entry, "note", "").trim();
+
+            tvRowStatus.setText(OrderStatusHelper.getStatusLabel(this, entryStatus));
+
+            if (isLast) {
+                dot.setBackgroundResource(R.drawable.bg_timeline_dot_active);
+                tvRowStatus.setTextColor(ContextCompat.getColor(this, R.color.primary_navy));
+                tvRowStatus.setTypeface(null, Typeface.BOLD);
+                tvCurrentBadge.setVisibility(View.VISIBLE);
+                layoutText.setPadding(0, 0, 0, 0);
+            } else {
+                dot.setBackgroundResource(R.drawable.bg_timeline_dot_inactive);
+                tvRowStatus.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+                tvRowStatus.setTypeface(null, Typeface.NORMAL);
+                tvCurrentBadge.setVisibility(View.GONE);
+            }
+
+            String formattedTime = OrderStatusHelper.formatOrderDate(entryTime);
+            String formattedActor = OrderStatusHelper.formatActorRole(this, entryActor);
+            if (!formattedActor.isEmpty()) {
+                tvRowTime.setText(getString(R.string.order_timeline_time_actor, formattedTime, formattedActor));
+            } else {
+                tvRowTime.setText(formattedTime);
+            }
+
+            if (!entryNote.isEmpty()) {
+                tvRowNote.setText(entryNote);
+                tvRowNote.setVisibility(View.VISIBLE);
+            } else {
+                tvRowNote.setVisibility(View.GONE);
+            }
+
+            containerOrderTimeline.addView(row);
+        }
+
+        cardOrderTimeline.setVisibility(View.VISIBLE);
+    }
+
     private void updateActionVisibility() {
-        boolean canAct = OrderStatusHelper.STATUS_WAITING.equals(currentStatus);
-        layoutActions.setVisibility(canAct ? View.VISIBLE : View.GONE);
-        if (canAct) {
+        boolean isWaiting = OrderStatusHelper.STATUS_WAITING.equals(currentStatus);
+        boolean isShipped = OrderStatusHelper.STATUS_SHIPPED.equals(currentStatus);
+
+        layoutActions.setVisibility((isWaiting || isShipped) ? View.VISIBLE : View.GONE);
+        groupWaitingActions.setVisibility(isWaiting ? View.VISIBLE : View.GONE);
+        btnCheckPaymentStatus.setVisibility((isWaiting && midtransPending) ? View.VISIBLE : View.GONE);
+        btnCompleteOrder.setVisibility(isShipped ? View.VISIBLE : View.GONE);
+
+        if (isWaiting) {
             tvStatusNote.setVisibility(View.GONE);
-            btnCheckPaymentStatus.setVisibility(midtransPending ? View.VISIBLE : View.GONE);
-            updateButtonsEnabled();
         } else {
-            btnCheckPaymentStatus.setVisibility(View.GONE);
             tvStatusNote.setText(OrderStatusHelper.getFriendlyStatusNote(this, currentStatus, currentPaidVia));
             tvStatusNote.setVisibility(View.VISIBLE);
+        }
+        if (isWaiting || isShipped) {
+            updateButtonsEnabled();
         }
     }
 
@@ -526,6 +630,54 @@ public class OrderDetailActivity extends AppCompatActivity {
         });
     }
 
+    // ---------------- PESANAN DITERIMA (No. 30) ----------------
+
+    private void showCompleteConfirmDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.order_complete_confirm_title)
+                .setMessage(R.string.order_complete_confirm_msg)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.order_complete_confirm_ok, (d, which) -> executeCompleteOrder())
+                .show();
+    }
+
+    private void executeCompleteOrder() {
+        if (isBusy()) return;
+        dismissSnackbar();
+        setActionLoading(true, ActionType.COMPLETE);
+
+        if (actionCall != null) actionCall.cancel();
+        actionCall = apiService.completeOrder(orderId);
+        actionCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                setActionLoading(false, ActionType.NONE);
+                if (response.code() == 401) return;
+
+                if (response.isSuccessful()) {
+                    showInfoSnackbar(getString(R.string.order_complete_success));
+                    loadOrderDetail(false);
+                } else {
+                    Map<String, Object> err = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(err, "Gagal menyelesaikan pesanan (HTTP " + response.code() + ")");
+                    showInfoSnackbar(msg);
+                    if (response.code() >= 400 && response.code() < 500) {
+                        loadOrderDetail(false);
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                setActionLoading(false, ActionType.NONE);
+                Log.e(TAG, "Gagal konfirmasi pesanan diterima: " + t.getMessage());
+                showRetrySnackbar(getString(R.string.error_network), OrderDetailActivity.this::executeCompleteOrder);
+            }
+        });
+    }
+
     private void setActionLoading(boolean loading, ActionType type) {
         isActionRunning = loading;
         updateButtonsEnabled();
@@ -536,11 +688,14 @@ public class OrderDetailActivity extends AppCompatActivity {
                 btnPayOrder.setText(R.string.order_action_processing);
             } else if (type == ActionType.CANCEL) {
                 btnCancelOrder.setText(R.string.order_action_processing);
+            } else if (type == ActionType.COMPLETE) {
+                btnCompleteOrder.setText(R.string.order_action_processing);
             }
         } else {
             btnPayMidtrans.setText(R.string.order_action_pay_midtrans);
             btnPayOrder.setText(R.string.order_action_pay_simulation);
             btnCancelOrder.setText(R.string.order_action_cancel);
+            btnCompleteOrder.setText(R.string.order_action_complete);
         }
     }
 
@@ -550,6 +705,7 @@ public class OrderDetailActivity extends AppCompatActivity {
         btnPayOrder.setEnabled(enabled);
         btnCancelOrder.setEnabled(enabled);
         btnCheckPaymentStatus.setEnabled(enabled);
+        btnCompleteOrder.setEnabled(enabled);
     }
 
     private void handleLoadError(String message) {

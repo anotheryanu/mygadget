@@ -73,6 +73,42 @@ public final class OrderStatusHelper {
         }
     }
 
+    /** Label bahasa Indonesia untuk status pesanan; status tak dikenal ditampilkan apa adanya. */
+    @NonNull
+    public static String getStatusLabel(@NonNull Context ctx, @Nullable String rawStatus) {
+        String status = rawStatus != null ? rawStatus.trim() : "";
+        switch (status) {
+            case STATUS_WAITING:
+                return ctx.getString(R.string.order_status_waiting);
+            case STATUS_PAID:
+                return ctx.getString(R.string.order_status_paid);
+            case STATUS_SHIPPED:
+                return ctx.getString(R.string.order_status_shipped);
+            case STATUS_DONE:
+                return ctx.getString(R.string.order_status_done);
+            case STATUS_CANCELLED:
+                return ctx.getString(R.string.order_status_cancelled);
+            default:
+                return status.isEmpty() ? "-" : status;
+        }
+    }
+
+    /** Label pelaku perubahan status (pelanggan / admin / sistem) untuk timeline. */
+    @NonNull
+    public static String formatActorRole(@NonNull Context ctx, @Nullable String rawActor) {
+        String actor = rawActor != null ? rawActor.trim().toLowerCase(Locale.US) : "";
+        switch (actor) {
+            case "pelanggan":
+                return ctx.getString(R.string.order_actor_customer);
+            case "admin":
+                return ctx.getString(R.string.order_actor_admin);
+            case "sistem":
+                return ctx.getString(R.string.order_actor_system);
+            default:
+                return actor;
+        }
+    }
+
     /** Keterangan ramah untuk status selain menunggu_pembayaran (saat tombol aksi disembunyikan). */
     @NonNull
     public static String getFriendlyStatusNote(@NonNull Context ctx, @Nullable String rawStatus) {

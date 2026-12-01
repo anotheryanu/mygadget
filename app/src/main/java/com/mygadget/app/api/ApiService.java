@@ -171,6 +171,11 @@ public interface ApiService {
     @POST("api/orders/{id}/payment-sync")
     Call<ResponseBody> syncPayment(@Path("id") int orderId);
 
+    /** Tandai pesanan diterima oleh pelanggan (khusus pemilik, status dikirim -> selesai). */
+    @Headers({"Accept: application/json"})
+    @POST("api/orders/{id}/complete")
+    Call<ResponseBody> completeOrder(@Path("id") int orderId);
+
     // ================= ADMIN: KELOLA PESANAN =================
 
     /** Daftar semua pesanan dari seluruh pengguna (admin, berhalaman, filter status opsional). */

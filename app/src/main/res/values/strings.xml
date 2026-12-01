@@ -160,6 +160,17 @@
     <string name="order_cancel_confirm_msg">Yakin ingin membatalkan pesanan ini? Stok produk akan dikembalikan.</string>
     <string name="order_cancel_confirm_ok">Ya, Batalkan</string>
     <string name="order_cancel_success">Pesanan dibatalkan dan stok produk telah dikembalikan</string>
+    <string name="order_detail_timeline_title">Lacak Pesanan</string>
+    <string name="order_timeline_current">Saat Ini</string>
+    <string name="order_timeline_time_actor">%1$s • %2$s</string>
+    <string name="order_actor_customer">Pelanggan</string>
+    <string name="order_actor_admin">Admin</string>
+    <string name="order_actor_system">Sistem</string>
+    <string name="order_action_complete">Pesanan Diterima</string>
+    <string name="order_complete_confirm_title">Konfirmasi Pesanan Diterima</string>
+    <string name="order_complete_confirm_msg">Apakah pesanan sudah kamu terima dengan baik? Status akan berubah menjadi Selesai.</string>
+    <string name="order_complete_confirm_ok">Ya, Sudah Diterima</string>
+    <string name="order_complete_success">Pesanan selesai. Terima kasih!</string>
 
     <string name="payment_webview_title">Pembayaran</string>
     <string name="payment_action_done">Selesai</string>
