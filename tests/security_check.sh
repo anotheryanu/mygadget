@@ -364,6 +364,7 @@ check_status "H13b. POST api/orders/1/complete tanpa token"       "401" "$(http_
 check_status "H13c. POST api/products/1/reviews tanpa token"      "401" "$(http_status POST api/products/1/reviews "" '{"rating":5}')"
 check_status "H13d. PUT api/reviews/1 tanpa token"                "401" "$(http_status PUT api/reviews/1 "" '{"rating":5}')"
 check_status "H13e. DELETE api/reviews/1 tanpa token"             "401" "$(http_status DELETE api/reviews/1)"
+check_status "H13f. GET api/admin/stats tanpa token"              "401" "$(http_status GET api/admin/stats)"
 
 check_status "H14. GET api/cart token rusak"                      "401" "$(http_status GET api/cart "token.rusak.tidakvalid")"
 check_status "H15. GET api/orders token rusak"                    "401" "$(http_status GET api/orders "token.rusak.tidakvalid")"
@@ -372,8 +373,9 @@ check_status "H16. GET api/admin/orders token rusak"              "401" "$(http_
 if [ -n "$USER_TOKEN" ] && [ "${USER_ROLE,,}" = "user" ]; then
     check_status "H17. User GET api/admin/orders (ditolak)"           "403" "$(http_status GET api/admin/orders "$USER_TOKEN")"
     check_status "H18. User PUT api/admin/orders/1/status (ditolak)"  "403" "$(http_status PUT api/admin/orders/1/status "$USER_TOKEN" '{"status":"dikirim"}')"
+    check_status "H18b. User GET api/admin/stats (ditolak)"           "403" "$(http_status GET api/admin/stats "$USER_TOKEN")"
 else
-    skip_test "H17-H18. User akses endpoint admin pesanan" "Token user tidak tersedia"
+    skip_test "H17-H18b. User akses endpoint admin pesanan & statistik" "Token user tidak tersedia"
 fi
 
 if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/database.php ]; then

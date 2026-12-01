@@ -1,6 +1,6 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (34 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (35 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
@@ -36,10 +36,11 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 34 endpoint REST API
+├── index.php                     # Router utama 35 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
 │   ├── admin/orders/             # index.php, update_status.php
+│   ├── admin/stats/              # index.php (hanya baca, statistik penjualan)
 │   ├── auth/                     # login.php, register.php
 │   ├── cart/                     # index.php, store.php, update.php, delete.php
 │   ├── favorites/                # index.php, store.php, delete.php
@@ -73,7 +74,7 @@ backend/
 
 ---
 
-## 3. Daftar 34 Endpoint REST API
+## 3. Daftar 35 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -111,3 +112,4 @@ backend/
 | 32 | `POST` | `/api/products/{id}/reviews` | `api/reviews/store.php` | Pembeli terverifikasi (`orders.status = selesai`, JWT) |
 | 33 | `PUT` | `/api/reviews/{id}` | `api/reviews/update.php` | Pemilik ulasan (JWT) |
 | 34 | `DELETE` | `/api/reviews/{id}` | `api/reviews/delete.php` | Pemilik ulasan atau Admin (JWT) |
+| 35 | `GET` | `/api/admin/stats` | `api/admin/stats/index.php` | Admin (JWT, hanya baca; query `days=7\|30`) |

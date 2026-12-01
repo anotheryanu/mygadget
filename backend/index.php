@@ -43,6 +43,7 @@ $routes = [
         'api/cart'         => 'api/cart/index.php',
         'api/orders'       => 'api/orders/index.php',
         'api/admin/orders' => 'api/admin/orders/index.php',
+        'api/admin/stats'  => 'api/admin/stats/index.php',
         'api/profile'      => 'api/profile/show.php',
         'api/users'        => 'api/users/index.php',
     ],
