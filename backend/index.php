@@ -34,6 +34,7 @@ $routes = [
         'api/orders/{id}/cancel'       => 'api/orders/cancel.php',
         'api/orders/{id}/midtrans'     => 'api/orders/midtrans.php',
         'api/orders/{id}/payment-sync' => 'api/orders/payment_sync.php',
+        'api/orders/{id}/complete'     => 'api/orders/complete.php',
     ],
     'GET' => [
         'api/products'     => 'api/products/index.php',

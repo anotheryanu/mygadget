@@ -58,6 +58,8 @@ try {
     $stmt->execute();
     $stmt->close();
 
+    order_log_status($conn, $orderId, 'dibayar', 'pelanggan', 'Simulasi');
+
     $conn->commit();
     $inTransaction = false;
 

@@ -80,7 +80,7 @@ echo "==========================================================================
 
 # 1. verify_docs.py
 echo ""
-echo ">>> [1/5] Menjalankan tests/verify_docs.py"
+echo ">>> [1/6] Menjalankan tests/verify_docs.py"
 OUT=$(python3 "$SCRIPT_DIR/verify_docs.py" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -88,7 +88,7 @@ record_summary "verify_docs.py" "$RC" "$OUT"
 
 # 2. security_check.sh (siapkan 2 akun sementara agar semua grup A-H teruji penuh)
 echo ""
-echo ">>> [2/5] Menjalankan tests/security_check.sh"
+echo ">>> [2/6] Menjalankan tests/security_check.sh"
 curl -sS -o /dev/null -X POST -H "Content-Type: application/json" \
     --data-binary "{\"name\":\"Uji RunAll User\",\"email\":\"$SEC_USER\",\"password\":\"$SEC_PASS\",\"password_confirmation\":\"$SEC_PASS\"}" \
     "${BASE_URL}/api/register"
@@ -113,7 +113,7 @@ cleanup
 
 # 3. cart_orders_check.sh
 echo ""
-echo ">>> [3/5] Menjalankan tests/cart_orders_check.sh"
+echo ">>> [3/6] Menjalankan tests/cart_orders_check.sh"
 OUT=$("$SCRIPT_DIR/cart_orders_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -121,7 +121,7 @@ record_summary "cart_orders_check.sh" "$RC" "$OUT"
 
 # 4. midtrans_check.sh
 echo ""
-echo ">>> [4/5] Menjalankan tests/midtrans_check.sh"
+echo ">>> [4/6] Menjalankan tests/midtrans_check.sh"
 OUT=$("$SCRIPT_DIR/midtrans_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -129,11 +129,19 @@ record_summary "midtrans_check.sh" "$RC" "$OUT"
 
 # 5. admin_orders_check.sh
 echo ""
-echo ">>> [5/5] Menjalankan tests/admin_orders_check.sh"
+echo ">>> [5/6] Menjalankan tests/admin_orders_check.sh"
 OUT=$("$SCRIPT_DIR/admin_orders_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
 record_summary "admin_orders_check.sh" "$RC" "$OUT"
+
+# 6. status_history_check.sh
+echo ""
+echo ">>> [6/6] Menjalankan tests/status_history_check.sh"
+OUT=$("$SCRIPT_DIR/status_history_check.sh" "$BASE_URL" 2>&1)
+RC=$?
+printf '%s\n' "$OUT"
+record_summary "status_history_check.sh" "$RC" "$OUT"
 
 echo ""
 echo "=============================================================================="

@@ -50,6 +50,48 @@ if (!function_exists('mg_format_order_item')) {
     }
 }
 
+if (!function_exists('order_log_status')) {
+    /**
+     * Mencatat satu baris riwayat perubahan status pesanan di DALAM transaksi DB aktif.
+     * Melempar exception jika insert gagal agar pemanggil dapat me-rollback seluruh transaksi.
+     */
+    function order_log_status(mysqli $conn, $orderId, $status, $actorRole, $note = null) {
+        $allowedActors = ['pelanggan', 'admin', 'sistem'];
+        if (!in_array($status, MG_ORDER_STATUSES, true)) {
+            throw new InvalidArgumentException('Status riwayat tidak valid');
+        }
+        if (!in_array($actorRole, $allowedActors, true)) {
+            throw new InvalidArgumentException('actor_role riwayat tidak valid');
+        }
+
+        $cleanNote = null;
+        if ($note !== null) {
+            $trimmed = trim((string)$note);
+            if ($trimmed !== '') {
+                $cleanNote = function_exists('mb_substr')
+                    ? mb_substr($trimmed, 0, 100, 'UTF-8')
+                    : substr($trimmed, 0, 100);
+            }
+        }
+
+        $oid  = (int)$orderId;
+        $stmt = $conn->prepare(
+            'INSERT INTO order_status_history (order_id, status, actor_role, note)
+             VALUES (?, ?, ?, ?)'
+        );
+        if (!$stmt) {
+            throw new RuntimeException('Gagal menyiapkan query order_status_history');
+        }
+        $stmt->bind_param('isss', $oid, $status, $actorRole, $cleanNote);
+        if (!$stmt->execute()) {
+            $err = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('Gagal menyimpan order_status_history: ' . $err);
+        }
+        $stmt->close();
+    }
+}
+
 if (!function_exists('mg_fetch_order_detail')) {
     function mg_fetch_order_detail(mysqli $conn, $orderId) {
         $stmt = $conn->prepare(
@@ -87,6 +129,28 @@ if (!function_exists('mg_fetch_order_detail')) {
         }
         $stmt->close();
 
+        // Ambil riwayat perubahan status (timeline), urut waktu naik lalu id naik
+        $stmt = $conn->prepare(
+            'SELECT status, actor_role, note, created_at
+             FROM order_status_history
+             WHERE order_id = ?
+             ORDER BY created_at ASC, id ASC'
+        );
+        $stmt->bind_param('i', $orderId);
+        $stmt->execute();
+        $histRes = $stmt->get_result();
+
+        $statusHistory = [];
+        while ($h = $histRes->fetch_assoc()) {
+            $statusHistory[] = [
+                'status'     => $h['status'],
+                'actor_role' => $h['actor_role'],
+                'note'       => $h['note'],
+                'created_at' => $h['created_at'],
+            ];
+        }
+        $stmt->close();
+
         return [
             'id'               => (int)$order['id'],
             'order_code'       => $order['order_code'],
@@ -102,6 +166,7 @@ if (!function_exists('mg_fetch_order_detail')) {
             'paid_at'          => $order['paid_at'],
             'created_at'       => $order['created_at'],
             'items'            => $items,
+            'status_history'   => $statusHistory,
         ];
     }
 }

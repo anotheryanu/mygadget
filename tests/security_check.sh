@@ -360,6 +360,7 @@ check_status "H10. POST api/orders/1/midtrans tanpa token"        "401" "$(http_
 check_status "H11. POST api/orders/1/payment-sync tanpa token"    "401" "$(http_status POST api/orders/1/payment-sync)"
 check_status "H12. GET api/admin/orders tanpa token"              "401" "$(http_status GET api/admin/orders)"
 check_status "H13. PUT api/admin/orders/1/status tanpa token"     "401" "$(http_status PUT api/admin/orders/1/status "" '{"status":"dikirim"}')"
+check_status "H13b. POST api/orders/1/complete tanpa token"       "401" "$(http_status POST api/orders/1/complete)"
 
 check_status "H14. GET api/cart token rusak"                      "401" "$(http_status GET api/cart "token.rusak.tidakvalid")"
 check_status "H15. GET api/orders token rusak"                    "401" "$(http_status GET api/orders "token.rusak.tidakvalid")"
@@ -424,6 +425,7 @@ if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/data
         check_status "H22. Isolasi: User A POST bayar pesanan User B"    "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/pay" "$TX_TOKEN_A")"
         check_status "H23. Isolasi: User A POST batal pesanan User B"    "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/cancel" "$TX_TOKEN_A")"
         check_status "H24. Isolasi: User A POST midtrans pesanan User B" "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/midtrans" "$TX_TOKEN_A")"
+        check_status "H24b. Isolasi: User A POST complete pesanan User B" "404" "$(http_status POST "api/orders/${TX_ORDER_B_ID}/complete" "$TX_TOKEN_A")"
 
         # Keranjang: stok 0, qty 0 / negatif / bukan angka, melebihi stok
         check_status "H25. Keranjang: produk stok 0 ditolak"             "409" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_ZERO_ID,\"quantity\":1}")"

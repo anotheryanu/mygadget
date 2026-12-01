@@ -1,6 +1,6 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (29 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (30 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
@@ -18,7 +18,7 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
    - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
    - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`).
 5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
@@ -36,14 +36,14 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 29 endpoint REST API
+├── index.php                     # Router utama 30 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
 │   ├── admin/orders/             # index.php, update_status.php
 │   ├── auth/                     # login.php, register.php
 │   ├── cart/                     # index.php, store.php, update.php, delete.php
 │   ├── favorites/                # index.php, store.php, delete.php
-│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php
+│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php, complete.php
 │   ├── products/                 # index.php, show.php, store.php, update.php, delete.php, upload.php
 │   ├── profile/                  # show.php, update.php
 │   └── users/                    # index.php, update_role.php, delete.php
@@ -62,12 +62,14 @@ backend/
 └── migrations/
     ├── 002_keranjang_checkout_up.sql
     ├── 002_keranjang_checkout_down.sql
-    └── 003_midtrans.sql
+    ├── 003_midtrans.sql
+    ├── 004_status_history_up.sql
+    └── 004_status_history_down.sql
 ```
 
 ---
 
-## 3. Daftar 29 Endpoint REST API
+## 3. Daftar 30 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -100,3 +102,4 @@ backend/
 | 27 | `POST` | `/api/orders/{id}/payment-sync` | `api/orders/payment_sync.php` | Pemilik (JWT, cek Midtrans Status API) |
 | 28 | `GET` | `/api/admin/orders` | `api/admin/orders/index.php` | Admin (JWT, semua pesanan + `items[]` + info pelanggan) |
 | 29 | `PUT` | `/api/admin/orders/{id}/status` | `api/admin/orders/update_status.php` | Admin (JWT, maju 1 langkah: `dibayar→dikirim→selesai`) |
+| 30 | `POST` | `/api/orders/{id}/complete` | `api/orders/complete.php` | Pemilik (JWT, konfirmasi "Pesanan Diterima": `dikirim→selesai`) |

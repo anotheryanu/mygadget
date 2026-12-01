@@ -179,6 +179,9 @@ try {
     $stmt->execute();
     $stmt->close();
 
+    // 8. Catat riwayat status awal secara atomik di dalam transaksi yang sama
+    order_log_status($conn, $orderId, 'menunggu_pembayaran', 'pelanggan');
+
     $conn->commit();
     $inTransaction = false;
 

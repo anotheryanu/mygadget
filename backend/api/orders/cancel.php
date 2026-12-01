@@ -133,6 +133,8 @@ try {
     $stmt->execute();
     $stmt->close();
 
+    order_log_status($conn, $orderId, 'dibatalkan', 'pelanggan');
+
     $conn->commit();
     $inTransaction = false;
 

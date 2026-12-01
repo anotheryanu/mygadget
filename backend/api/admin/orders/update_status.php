@@ -98,6 +98,8 @@ try {
     $stmt->execute();
     $stmt->close();
 
+    order_log_status($conn, $orderId, $newStatus, 'admin');
+
     $conn->commit();
     $inTransaction = false;
 

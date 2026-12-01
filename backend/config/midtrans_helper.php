@@ -2,6 +2,7 @@
 // config/midtrans_helper.php - Helper integrasi Midtrans Snap & Status API (Sandbox)
 
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/orders.php';
 
 if (!function_exists('midtrans_load_config')) {
     /**
@@ -283,6 +284,8 @@ if (!function_exists('midtrans_apply_paid_on_locked_order')) {
             $stmt->bind_param('i', $orderId);
             $stmt->execute();
             $stmt->close();
+
+            order_log_status($conn, $orderId, 'dibayar', 'sistem', 'Midtrans');
             return 'dibayar';
         }
 
