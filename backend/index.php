@@ -25,8 +25,9 @@ $routes = [
     'POST' => [
         'api/register'           => 'api/auth/register.php',
         'api/login'              => 'api/auth/login.php',
-        'api/products'           => 'api/products/store.php',
-        'api/uploads'            => 'api/products/upload.php',
+        'api/products'                 => 'api/products/store.php',
+        'api/products/{id}/reviews'    => 'api/reviews/store.php',
+        'api/uploads'                  => 'api/products/upload.php',
         'api/favorites'          => 'api/favorites/store.php',
         'api/cart'               => 'api/cart/store.php',
         'api/orders'                   => 'api/orders/store.php',
@@ -48,12 +49,14 @@ $routes = [
     'PUT' => [
         'api/profile'                  => 'api/profile/update.php',
         'api/products/{id}'            => 'api/products/update.php',
+        'api/reviews/{id}'             => 'api/reviews/update.php',
         'api/cart/{id}'                => 'api/cart/update.php',
         'api/users/{id}/role'          => 'api/users/update_role.php',
         'api/admin/orders/{id}/status' => 'api/admin/orders/update_status.php',
     ],
     'DELETE' => [
         'api/products/{id}'  => 'api/products/delete.php',
+        'api/reviews/{id}'   => 'api/reviews/delete.php',
         'api/favorites/{id}' => 'api/favorites/delete.php',
         'api/cart/{id}'      => 'api/cart/delete.php',
         'api/users/{id}'     => 'api/users/delete.php',
@@ -61,8 +64,9 @@ $routes = [
 ];
 
 // Tambahkan GET dengan parameter {id}
-$routes['GET']['api/products/{id}'] = 'api/products/show.php';
-$routes['GET']['api/orders/{id}']   = 'api/orders/show.php';
+$routes['GET']['api/products/{id}']         = 'api/products/show.php';
+$routes['GET']['api/products/{id}/reviews'] = 'api/reviews/index.php';
+$routes['GET']['api/orders/{id}']           = 'api/orders/show.php';
 
 $matched = false;
 

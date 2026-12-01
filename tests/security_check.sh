@@ -361,6 +361,9 @@ check_status "H11. POST api/orders/1/payment-sync tanpa token"    "401" "$(http_
 check_status "H12. GET api/admin/orders tanpa token"              "401" "$(http_status GET api/admin/orders)"
 check_status "H13. PUT api/admin/orders/1/status tanpa token"     "401" "$(http_status PUT api/admin/orders/1/status "" '{"status":"dikirim"}')"
 check_status "H13b. POST api/orders/1/complete tanpa token"       "401" "$(http_status POST api/orders/1/complete)"
+check_status "H13c. POST api/products/1/reviews tanpa token"      "401" "$(http_status POST api/products/1/reviews "" '{"rating":5}')"
+check_status "H13d. PUT api/reviews/1 tanpa token"                "401" "$(http_status PUT api/reviews/1 "" '{"rating":5}')"
+check_status "H13e. DELETE api/reviews/1 tanpa token"             "401" "$(http_status DELETE api/reviews/1)"
 
 check_status "H14. GET api/cart token rusak"                      "401" "$(http_status GET api/cart "token.rusak.tidakvalid")"
 check_status "H15. GET api/orders token rusak"                    "401" "$(http_status GET api/orders "token.rusak.tidakvalid")"

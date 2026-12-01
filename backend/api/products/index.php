@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/response.php';
+require_once __DIR__ . '/../../config/reviews.php';
 
 // Pagination
 $page  = max(1, (int)($_GET['page'] ?? 1));
@@ -80,15 +81,33 @@ $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $result = $stmt->get_result();
 
-$products = [];
+$products   = [];
+$productIds = [];
 while ($row = $result->fetch_assoc()) {
-    $row['id']        = (int)$row['id'];
+    $pid              = (int)$row['id'];
+    $productIds[]     = $pid;
+    $row['id']        = $pid;
     $row['price']     = (int)$row['price'];
     $row['stock']     = (int)$row['stock'];
     $row['image_url'] = mg_resolve_image_url($row['image_url'] ?? '');
+    $row['avg_rating']   = null;
+    $row['review_count'] = 0;
     $products[] = $row;
 }
 $stmt->close();
+
+// Ambil rata-rata rating & jumlah ulasan halaman ini dalam satu query agregasi (tanpa N+1)
+if (!empty($productIds)) {
+    $ratingStats = mg_fetch_product_rating_stats($conn, $productIds);
+    foreach ($products as &$prod) {
+        $pid = $prod['id'];
+        if (isset($ratingStats[$pid])) {
+            $prod['avg_rating']   = $ratingStats[$pid]['avg_rating'];
+            $prod['review_count'] = $ratingStats[$pid]['review_count'];
+        }
+    }
+    unset($prod);
+}
 
 // Respons
 http_response_code(200);

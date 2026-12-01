@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/response.php';
+require_once __DIR__ . '/../../config/reviews.php';
 
 $id = (int)($_GET['id'] ?? 0);
 
@@ -33,5 +34,9 @@ $product['image_url'] = mg_resolve_image_url($product['image_url'] ?? '');
 $product['specifications'] = $product['specifications']
     ? json_decode($product['specifications'], true)
     : new stdClass();
+
+$ratingStats = mg_fetch_product_rating_stats($conn, [$id]);
+$product['avg_rating']   = isset($ratingStats[$id]) ? $ratingStats[$id]['avg_rating'] : null;
+$product['review_count'] = isset($ratingStats[$id]) ? $ratingStats[$id]['review_count'] : 0;
 
 sendResponse(true, 'Detail produk berhasil diambil', $product, 200);
