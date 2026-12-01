@@ -247,4 +247,30 @@
     <string name="review_form_save_success">Ulasan berhasil disimpan</string>
     <string name="review_load_error">Gagal memuat ulasan produk</string>
     <string name="order_item_write_review">Beri Ulasan</string>
+
+    <!-- Admin: Statistik Penjualan -->
+    <string name="admin_sales_stats">Statistik Penjualan</string>
+    <string name="admin_sales_stats_desc">Pendapatan, grafik harian, produk terlaris, &amp; stok menipis</string>
+    <string name="stats_period_7d">7 Hari</string>
+    <string name="stats_period_30d">30 Hari</string>
+    <string name="stats_summary_title">Ringkasan Penjualan</string>
+    <string name="stats_total_revenue">Total Pendapatan</string>
+    <string name="stats_total_orders">Total Pesanan</string>
+    <string name="stats_items_sold">Item Terjual</string>
+    <string name="stats_total_users">Jumlah Pengguna</string>
+    <string name="stats_revenue_note">Pendapatan dihitung dari pesanan berstatus Dibayar, Dikirim, dan Selesai.</string>
+    <string name="stats_orders_by_status_title">Pesanan per Status</string>
+    <string name="stats_daily_chart_title">Pendapatan Harian</string>
+    <string name="stats_chart_period_summary">Total %1$d hari: %2$s • Tertinggi: %3$s</string>
+    <string name="stats_chart_empty">Belum ada pendapatan pada periode ini</string>
+    <string name="stats_chart_cd_empty">Grafik pendapatan harian %1$d hari: belum ada pendapatan</string>
+    <string name="stats_chart_cd_data">Grafik pendapatan harian %1$d hari: total %2$s, tertinggi %3$s pada %4$s</string>
+    <string name="stats_top_products_title">Produk Terlaris</string>
+    <string name="stats_top_products_empty">Belum ada data</string>
+    <string name="stats_top_product_sold">%1$d terjual</string>
+    <string name="stats_low_stock_title">Stok Menipis (≤ 5)</string>
+    <string name="stats_low_stock_empty">Semua stok aman</string>
+    <string name="stats_low_stock_badge">Sisa %1$d</string>
+    <string name="stats_low_stock_out">Habis (0)</string>
+    <string name="stats_load_error">Gagal memuat statistik penjualan</string>
 </resources>

@@ -210,4 +210,10 @@ public interface ApiService {
     /** Hapus ulasan (pemilik atau admin). */
     @DELETE("api/reviews/{id}")
     Call<ResponseBody> deleteReview(@Path("id") int reviewId);
+
+    // ================= ADMIN: STATISTIK PENJUALAN =================
+
+    /** Ringkasan statistik penjualan & stok menipis (admin, hanya baca). Query days: 7 atau 30. */
+    @GET("api/admin/stats")
+    Call<ResponseBody> getAdminStats(@Query("days") int days);
 }
