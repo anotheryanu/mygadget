@@ -24,10 +24,6 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-/**
- * Dashboard Admin: menampilkan ringkasan total produk & total pengguna nyata dari metadata backend
- * serta navigasi ke Kelola Produk, Kelola User, Katalog User, dan Logout.
- */
 public class AdminDashboardActivity extends AppCompatActivity {
 
     private SwipeRefreshLayout swipeRefresh;
