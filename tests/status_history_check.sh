@@ -192,7 +192,7 @@ fi
 
 create_u1_order() {
     http_call POST "api/cart" "$TOK_U1" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":1}"
-    http_call POST "api/orders" "$TOK_U1" '{"recipient_name":"Budi Timeline","recipient_phone":"081234567890","shipping_address":"Jl. Timeline No. 9, Jakarta","payment_method":"transfer_bank"}'
+    http_call POST "api/orders" "$TOK_U1" '{"recipient_name":"Budi Timeline","recipient_phone":"081234567890","shipping_address":"Jl. Timeline No. 9, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
     json_get "$HTTP_BODY" "data.id"
 }
 
@@ -218,7 +218,7 @@ check_code "24 bayar simulasi -> 200" "200" "$HTTP_CODE"
 http_call POST "api/orders/$ORD_FULL/complete" "$TOK_U1"
 check_code "30 pada status dibayar (belum dikirim) -> 409" "409" "$HTTP_CODE"
 
-http_call PUT "api/admin/orders/$ORD_FULL/status" "$TOK_ADM" '{"status":"dikirim"}'
+http_call PUT "api/admin/orders/$ORD_FULL/status" "$TOK_ADM" '{"status":"dikirim","tracking_number":"JNE-TIMELINE-01"}'
 check_code "29 admin tandai dikirim -> 200" "200" "$HTTP_CODE"
 
 http_call POST "api/orders/$ORD_FULL/complete" "$TOK_U1"
@@ -244,7 +244,7 @@ FULL_HIST_CHECK=$(php -r '
     $exp = [
         ["menunggu_pembayaran", "pelanggan", null],
         ["dibayar",             "pelanggan", "Simulasi"],
-        ["dikirim",             "admin",     null],
+        ["dikirim",             "admin",     "Resi: JNE-TIMELINE-01"],
         ["selesai",             "pelanggan", null],
     ];
     foreach ($exp as $i => [$st, $actor, $note]) {
@@ -295,7 +295,7 @@ echo ""
 echo "--- [3] Balapan Admin (29) vs Pelanggan (30) ---"
 ORD_RACE=$(create_u1_order)
 http_call POST "api/orders/$ORD_RACE/pay" "$TOK_U1"
-http_call PUT "api/admin/orders/$ORD_RACE/status" "$TOK_ADM" '{"status":"dikirim"}'
+http_call PUT "api/admin/orders/$ORD_RACE/status" "$TOK_ADM" '{"status":"dikirim","tracking_number":"JNE-TIMELINE-02"}'
 
 TMP_A=$(mktemp)
 TMP_U=$(mktemp)
@@ -329,7 +329,7 @@ echo ""
 echo "--- [4] Simulasi Rollback Atomik ---"
 ORD_ATOM=$(create_u1_order)
 http_call POST "api/orders/$ORD_ATOM/pay" "$TOK_U1"
-http_call PUT "api/admin/orders/$ORD_ATOM/status" "$TOK_ADM" '{"status":"dikirim"}'
+http_call PUT "api/admin/orders/$ORD_ATOM/status" "$TOK_ADM" '{"status":"dikirim","tracking_number":"JNE-TIMELINE-03"}'
 
 ATOM_CHECK=$(php -r '
     require "/var/www/html/mygadget-api/config/database.php";

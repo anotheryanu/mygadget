@@ -1,6 +1,6 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (35 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (36 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
@@ -18,7 +18,7 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
    - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
    - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`).
 5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
@@ -36,7 +36,7 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 35 endpoint REST API
+├── index.php                     # Router utama 36 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
 │   ├── admin/orders/             # index.php, update_status.php
@@ -48,6 +48,7 @@ backend/
 │   ├── products/                 # index.php, show.php, store.php, update.php, delete.php, upload.php
 │   ├── profile/                  # show.php, update.php
 │   ├── reviews/                  # index.php, store.php, update.php, delete.php
+│   ├── shipping/                 # options.php (hitung kurir & ongkir simulasi)
 │   └── users/                    # index.php, update_role.php, delete.php
 ├── config/
 │   ├── .htaccess                 # Require all denied
@@ -59,7 +60,8 @@ backend/
 │   ├── midtrans_helper.php       # Helper cURL Midtrans Snap & Status API
 │   ├── orders.php                # Helper bersama format & detail pesanan
 │   ├── response.php              # Helper format respons JSON standar
-│   └── reviews.php               # Helper ulasan, validasi rating, & agregasi statistik
+│   ├── reviews.php               # Helper ulasan, validasi rating, & agregasi statistik
+│   └── shipping.php              # Helper kurir aktif, rumus ongkir, validasi berat & resi
 ├── docs/
 │   └── uploads.htaccess.example  # Dokumentasi proteksi direktori uploads/
 └── migrations/
@@ -69,12 +71,14 @@ backend/
     ├── 004_status_history_up.sql
     ├── 004_status_history_down.sql
     ├── 005_reviews_up.sql
-    └── 005_reviews_down.sql
+    ├── 005_reviews_down.sql
+    ├── 006_ongkir_resi_up.sql
+    └── 006_ongkir_resi_down.sql
 ```
 
 ---
 
-## 3. Daftar 35 Endpoint REST API
+## 3. Daftar 36 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -98,18 +102,19 @@ backend/
 | 18 | `POST` | `/api/cart` | `api/cart/store.php` | User/Admin (JWT) |
 | 19 | `PUT` | `/api/cart/{id}` | `api/cart/update.php` | User/Admin (JWT) |
 | 20 | `DELETE` | `/api/cart/{id}` | `api/cart/delete.php` | User/Admin (JWT) |
-| 21 | `POST` | `/api/orders` | `api/orders/store.php` | User/Admin (JWT, checkout transaksional) |
-| 22 | `GET` | `/api/orders` | `api/orders/index.php` | User/Admin (JWT, daftar pesanan sendiri) |
-| 23 | `GET` | `/api/orders/{id}` | `api/orders/show.php` | Pemilik / Admin (JWT) |
+| 21 | `POST` | `/api/orders` | `api/orders/store.php` | User/Admin (JWT, checkout transaksional, wajib `courier_code`, hitung ongkir di server) |
+| 22 | `GET` | `/api/orders` | `api/orders/index.php` | User/Admin (JWT, daftar pesanan sendiri + `shipping_cost`, `tracking_number`) |
+| 23 | `GET` | `/api/orders/{id}` | `api/orders/show.php` | Pemilik / Admin (JWT, detail + snapshot ongkir, resi, `shipped_at`, timeline) |
 | 24 | `POST` | `/api/orders/{id}/pay` | `api/orders/pay.php` | Pemilik (JWT, bayar simulasi) |
 | 25 | `POST` | `/api/orders/{id}/cancel` | `api/orders/cancel.php` | Pemilik (JWT, batal + restock + best-effort Midtrans cancel) |
-| 26 | `POST` | `/api/orders/{id}/midtrans` | `api/orders/midtrans.php` | Pemilik (JWT, buat/reuse Snap `redirect_url` Sandbox) |
-| 27 | `POST` | `/api/orders/{id}/payment-sync` | `api/orders/payment_sync.php` | Pemilik (JWT, cek Midtrans Status API) |
-| 28 | `GET` | `/api/admin/orders` | `api/admin/orders/index.php` | Admin (JWT, semua pesanan + `items[]` + info pelanggan) |
-| 29 | `PUT` | `/api/admin/orders/{id}/status` | `api/admin/orders/update_status.php` | Admin (JWT, maju 1 langkah: `dibayar→dikirim→selesai`) |
+| 26 | `POST` | `/api/orders/{id}/midtrans` | `api/orders/midtrans.php` | Pemilik (JWT, buat/reuse Snap `redirect_url` Sandbox + item `Ongkos Kirim`) |
+| 27 | `POST` | `/api/orders/{id}/payment-sync` | `api/orders/payment_sync.php` | Pemilik (JWT, cek Midtrans Status API & cocokkan nominal `total_price`) |
+| 28 | `GET` | `/api/admin/orders` | `api/admin/orders/index.php` | Admin (JWT, semua pesanan + `items[]`, `shipping_cost`, `tracking_number`, info pelanggan) |
+| 29 | `PUT` | `/api/admin/orders/{id}/status` | `api/admin/orders/update_status.php` | Admin (JWT, maju 1 langkah: `dibayar→dikirim→selesai`; wajib `tracking_number` saat `dikirim`) |
 | 30 | `POST` | `/api/orders/{id}/complete` | `api/orders/complete.php` | Pemilik (JWT, konfirmasi "Pesanan Diterima": `dikirim→selesai`) |
 | 31 | `GET` | `/api/products/{id}/reviews` | `api/reviews/index.php` | Publik (JWT opsional untuk `is_mine`, `can_review`, `my_review`) |
 | 32 | `POST` | `/api/products/{id}/reviews` | `api/reviews/store.php` | Pembeli terverifikasi (`orders.status = selesai`, JWT) |
 | 33 | `PUT` | `/api/reviews/{id}` | `api/reviews/update.php` | Pemilik ulasan (JWT) |
 | 34 | `DELETE` | `/api/reviews/{id}` | `api/reviews/delete.php` | Pemilik ulasan atau Admin (JWT) |
 | 35 | `GET` | `/api/admin/stats` | `api/admin/stats/index.php` | Admin (JWT, hanya baca; query `days=7\|30`) |
+| 36 | `GET` | `/api/shipping/options` | `api/shipping/options.php` | User/Admin (JWT, hitung kurir aktif & ongkir simulasi dari isi keranjang) |

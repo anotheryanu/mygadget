@@ -35,6 +35,7 @@ try {
         $stmt = $conn->prepare(
             'SELECT o.id, o.order_code, o.user_id, u.name AS customer_name, u.email AS customer_email,
                     o.status, o.payment_method, o.paid_via, o.total_price,
+                    o.shipping_cost, o.tracking_number,
                     o.recipient_name, o.recipient_phone, o.shipping_address,
                     o.paid_at, o.created_at
              FROM orders o
@@ -48,6 +49,7 @@ try {
         $stmt = $conn->prepare(
             'SELECT o.id, o.order_code, o.user_id, u.name AS customer_name, u.email AS customer_email,
                     o.status, o.payment_method, o.paid_via, o.total_price,
+                    o.shipping_cost, o.tracking_number,
                     o.recipient_name, o.recipient_phone, o.shipping_address,
                     o.paid_at, o.created_at
              FROM orders o
@@ -69,6 +71,8 @@ try {
             'id'               => $oid,
             'order_code'       => $row['order_code'],
             'status'           => $row['status'],
+            'shipping_cost'    => (int)$row['shipping_cost'],
+            'tracking_number'  => $row['tracking_number'],
             'total_price'      => (int)$row['total_price'],
             'total_items'      => 0,
             'created_at'       => $row['created_at'],

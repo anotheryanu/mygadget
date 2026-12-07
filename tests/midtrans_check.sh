@@ -236,17 +236,25 @@ fi
 
 # Buat Pesanan #1 (tetap menunggu_pembayaran, belum ada midtrans_order_id)
 http_call POST "api/cart" "$TOKEN_1" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":1}"
-http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Uji Midtrans No. 1, Jakarta","payment_method":"transfer_bank"}'
+http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Uji Midtrans No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
 ORDER_OPEN_ID=$(json_get "$HTTP_BODY" "data.id")
+ORDER_OPEN_TOTAL=$(json_get "$HTTP_BODY" "data.total_price")
 
 # Buat Pesanan #2 lalu bayar via simulasi (Endpoint 24) -> status dibayar, paid_via=simulasi
 http_call POST "api/cart" "$TOKEN_1" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":1}"
-http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Uji Midtrans No. 2, Jakarta","payment_method":"e_wallet"}'
+http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Uji Midtrans No. 2, Jakarta","payment_method":"e_wallet","courier_code":"jne"}'
 ORDER_PAID_SIM_ID=$(json_get "$HTTP_BODY" "data.id")
 
 if [ -z "$ORDER_OPEN_ID" ] || [ -z "$ORDER_PAID_SIM_ID" ]; then
     fail_test "Setup pesanan uji" "gagal membuat pesanan lewat checkout"
     exit 1
+fi
+
+# Produk 100000 + ongkir JNE 500g (1 kg) = 10000 -> total_price = 110000
+if [ "$ORDER_OPEN_TOTAL" = "110000" ]; then
+    pass_test "Total pesanan uji Midtrans mencakup ongkir (100000 + 10000 = 110000)"
+else
+    fail_test "Total pesanan uji Midtrans" "diharapkan 110000, diterima $ORDER_OPEN_TOTAL"
 fi
 
 http_call POST "api/orders/$ORDER_PAID_SIM_ID/pay" "$TOKEN_1"

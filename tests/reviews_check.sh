@@ -188,11 +188,11 @@ fi
 complete_purchase() {
     local tok="$1"
     http_call POST "api/cart" "$tok" "{\"product_id\":$PROD_ID,\"quantity\":1}"
-    http_call POST "api/orders" "$tok" '{"recipient_name":"Budi Ulasan","recipient_phone":"081234567890","shipping_address":"Jl. Ulasan No. 1, Jakarta","payment_method":"transfer_bank"}'
+    http_call POST "api/orders" "$tok" '{"recipient_name":"Budi Ulasan","recipient_phone":"081234567890","shipping_address":"Jl. Ulasan No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
     local oid
     oid=$(json_get "$HTTP_BODY" "data.id")
     http_call POST "api/orders/$oid/pay" "$tok"
-    http_call PUT "api/admin/orders/$oid/status" "$TOK_ADM" '{"status":"dikirim"}'
+    http_call PUT "api/admin/orders/$oid/status" "$TOK_ADM" '{"status":"dikirim","tracking_number":"JNE-REVIEW-01"}'
     http_call POST "api/orders/$oid/complete" "$tok"
 }
 
@@ -202,13 +202,13 @@ complete_purchase "$TOK_U2"
 
 # U3 hanya punya pesanan berstatus dikirim & dibatalkan (BUKAN selesai)
 http_call POST "api/cart" "$TOK_U3" "{\"product_id\":$PROD_ID,\"quantity\":1}"
-http_call POST "api/orders" "$TOK_U3" '{"recipient_name":"Budi U3","recipient_phone":"081234567890","shipping_address":"Jl. Belum Selesai No. 1, Jakarta","payment_method":"transfer_bank"}'
+http_call POST "api/orders" "$TOK_U3" '{"recipient_name":"Budi U3","recipient_phone":"081234567890","shipping_address":"Jl. Belum Selesai No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
 ORD_U3_SHIP=$(json_get "$HTTP_BODY" "data.id")
 http_call POST "api/orders/$ORD_U3_SHIP/pay" "$TOK_U3"
-http_call PUT "api/admin/orders/$ORD_U3_SHIP/status" "$TOK_ADM" '{"status":"dikirim"}'
+http_call PUT "api/admin/orders/$ORD_U3_SHIP/status" "$TOK_ADM" '{"status":"dikirim","tracking_number":"JNE-REVIEW-02"}'
 
 http_call POST "api/cart" "$TOK_U3" "{\"product_id\":$PROD_ID,\"quantity\":1}"
-http_call POST "api/orders" "$TOK_U3" '{"recipient_name":"Budi U3b","recipient_phone":"081234567890","shipping_address":"Jl. Batal No. 2, Jakarta","payment_method":"transfer_bank"}'
+http_call POST "api/orders" "$TOK_U3" '{"recipient_name":"Budi U3b","recipient_phone":"081234567890","shipping_address":"Jl. Batal No. 2, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
 ORD_U3_CANCEL=$(json_get "$HTTP_BODY" "data.id")
 http_call POST "api/orders/$ORD_U3_CANCEL/cancel" "$TOK_U3"
 

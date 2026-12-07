@@ -185,7 +185,7 @@ fi
 
 create_user_order() {
     http_call POST "api/cart" "$USER_TOKEN" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":1}"
-    http_call POST "api/orders" "$USER_TOKEN" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Admin Uji No. 10, Bandung","payment_method":"transfer_bank"}'
+    http_call POST "api/orders" "$USER_TOKEN" '{"recipient_name":"Budi Uji","recipient_phone":"081234567890","shipping_address":"Jl. Admin Uji No. 10, Bandung","payment_method":"transfer_bank","courier_code":"jne"}'
     json_get "$HTTP_BODY" "data.id"
 }
 
@@ -301,7 +301,7 @@ check_code "29 loncat langkah (dibayar -> selesai) ditolak -> 409" "409" "$HTTP_
 http_call PUT "api/admin/orders/$ORDER_PAID_1_ID/status" "$ADMIN_TOKEN" '{"status":"dibatalkan"}'
 check_code "29 admin membatalkan lewat endpoint status ditolak -> 409" "409" "$HTTP_CODE"
 
-http_call PUT "api/admin/orders/$ORDER_PAID_1_ID/status" "$ADMIN_TOKEN" '{"status":"dikirim"}'
+http_call PUT "api/admin/orders/$ORDER_PAID_1_ID/status" "$ADMIN_TOKEN" '{"status":"dikirim","tracking_number":"JNE123456789"}'
 check_code "29 admin memajukan pesanan user lain (dibayar -> dikirim) -> 200" "200" "$HTTP_CODE"
 NEW_ST1=$(json_get "$HTTP_BODY" "data.status")
 if [ "$NEW_ST1" = "dikirim" ]; then

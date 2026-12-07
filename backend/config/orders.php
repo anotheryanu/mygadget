@@ -95,7 +95,9 @@ if (!function_exists('order_log_status')) {
 if (!function_exists('mg_fetch_order_detail')) {
     function mg_fetch_order_detail(mysqli $conn, $orderId) {
         $stmt = $conn->prepare(
-            'SELECT id, order_code, status, payment_method, paid_via, midtrans_order_id, total_price,
+            'SELECT id, order_code, status, payment_method, paid_via, midtrans_order_id,
+                    total_price, subtotal, shipping_cost, shipping_courier_code,
+                    shipping_courier_name, total_weight_gram, tracking_number, shipped_at,
                     recipient_name, recipient_phone, shipping_address, paid_at, created_at
              FROM orders
              WHERE id = ?
@@ -152,21 +154,28 @@ if (!function_exists('mg_fetch_order_detail')) {
         $stmt->close();
 
         return [
-            'id'               => (int)$order['id'],
-            'order_code'       => $order['order_code'],
-            'status'           => $order['status'],
-            'payment_method'   => $order['payment_method'],
-            'paid_via'         => $order['paid_via'],
-            'midtrans_pending' => (!empty($order['midtrans_order_id']) && $order['status'] === 'menunggu_pembayaran'),
-            'total_price'      => (int)$order['total_price'],
-            'total_items'      => $totalItems,
-            'recipient_name'   => $order['recipient_name'],
-            'recipient_phone'  => $order['recipient_phone'],
-            'shipping_address' => $order['shipping_address'],
-            'paid_at'          => $order['paid_at'],
-            'created_at'       => $order['created_at'],
-            'items'            => $items,
-            'status_history'   => $statusHistory,
+            'id'                    => (int)$order['id'],
+            'order_code'            => $order['order_code'],
+            'status'                => $order['status'],
+            'payment_method'        => $order['payment_method'],
+            'paid_via'              => $order['paid_via'],
+            'midtrans_pending'      => (!empty($order['midtrans_order_id']) && $order['status'] === 'menunggu_pembayaran'),
+            'subtotal'              => (int)$order['subtotal'],
+            'shipping_cost'         => (int)$order['shipping_cost'],
+            'shipping_courier_code' => $order['shipping_courier_code'],
+            'shipping_courier_name' => $order['shipping_courier_name'],
+            'total_weight_gram'     => (int)$order['total_weight_gram'],
+            'total_price'           => (int)$order['total_price'],
+            'total_items'           => $totalItems,
+            'tracking_number'       => $order['tracking_number'],
+            'shipped_at'            => $order['shipped_at'],
+            'recipient_name'        => $order['recipient_name'],
+            'recipient_phone'       => $order['recipient_phone'],
+            'shipping_address'      => $order['shipping_address'],
+            'paid_at'               => $order['paid_at'],
+            'created_at'            => $order['created_at'],
+            'items'                 => $items,
+            'status_history'        => $statusHistory,
         ];
     }
 }

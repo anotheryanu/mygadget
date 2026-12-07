@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../config/shipping.php';
 
 $payload = requireAuth('admin');
 
@@ -26,7 +27,7 @@ if (!is_array($input) || empty($input)) {
 }
 
 // Field yang boleh diupdate
-$allowed = ['name','category','brand','price','stock','image_url','description','specifications'];
+$allowed = ['name','category','brand','price','stock','weight_gram','image_url','description','specifications'];
 $sets   = [];
 $params = [];
 $types  = '';
@@ -57,6 +58,10 @@ foreach ($allowed as $field) {
         $value = (int)$value;
         if ($value < 0) sendError('Validasi gagal', ['stock' => 'invalid_value'], 400);
         $sets[] = 'stock = ?'; $params[] = $value; $types .= 'i';
+    } elseif ($field === 'weight_gram') {
+        $validatedWeight = mg_validate_weight_gram($value);
+        if ($validatedWeight === false) sendError('Validasi gagal', ['weight_gram' => 'invalid_value'], 400);
+        $sets[] = 'weight_gram = ?'; $params[] = $validatedWeight; $types .= 'i';
     } elseif ($field === 'image_url') {
         $normalized = mg_normalize_image_for_storage($value);
         if ($normalized === false) sendError('Validasi gagal', ['image_url' => 'invalid_url'], 400);
@@ -90,16 +95,17 @@ if (!$stmt->execute()) {
 $stmt->close();
 
 // Ambil data terbaru
-$stmt = $conn->prepare('SELECT id, name, category, brand, price, stock, image_url, description, specifications FROM products WHERE id = ?');
+$stmt = $conn->prepare('SELECT id, name, category, brand, price, stock, weight_gram, image_url, description, specifications FROM products WHERE id = ?');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $updated = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-$updated['id']    = (int)$updated['id'];
-$updated['price'] = (int)$updated['price'];
-$updated['stock'] = (int)$updated['stock'];
-$updated['image_url'] = mg_resolve_image_url($updated['image_url'] ?? '');
+$updated['id']          = (int)$updated['id'];
+$updated['price']       = (int)$updated['price'];
+$updated['stock']       = (int)$updated['stock'];
+$updated['weight_gram'] = (int)$updated['weight_gram'];
+$updated['image_url']   = mg_resolve_image_url($updated['image_url'] ?? '');
 $updated['specifications'] = $updated['specifications'] ? json_decode($updated['specifications'], true) : new stdClass();
 
 sendResponse(true, 'Produk berhasil diperbarui', $updated, 200);

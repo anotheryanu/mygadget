@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../config/response.php';
 require_once __DIR__ . '/../../../config/auth.php';
 require_once __DIR__ . '/../../../config/orders.php';
+require_once __DIR__ . '/../../../config/shipping.php';
 
 $payload = requireAuth('admin');
 
@@ -93,21 +94,63 @@ try {
         );
     }
 
-    $stmt = $conn->prepare('UPDATE orders SET status = ? WHERE id = ?');
-    $stmt->bind_param('si', $newStatus, $orderId);
-    $stmt->execute();
-    $stmt->close();
+    $trackingNumber = null;
+    if ($newStatus === 'dikirim') {
+        $rawTracking    = (is_array($input) && array_key_exists('tracking_number', $input)) ? $input['tracking_number'] : null;
+        $trackingNumber = mg_validate_tracking_number($rawTracking);
+        if ($trackingNumber === false) {
+            $conn->rollback();
+            $inTransaction = false;
+            sendError(
+                'Nomor resi wajib diisi saat mengirim pesanan (8-30 karakter, hanya huruf, angka, dan tanda minus)',
+                ['tracking_number' => 'invalid'],
+                400
+            );
+        }
 
-    order_log_status($conn, $orderId, $newStatus, 'admin');
+        $stmt = $conn->prepare(
+            'UPDATE orders
+             SET status = ?, tracking_number = ?, shipped_at = NOW()
+             WHERE id = ?'
+        );
+        $stmt->bind_param('ssi', $newStatus, $trackingNumber, $orderId);
+        $stmt->execute();
+        $stmt->close();
+
+        order_log_status($conn, $orderId, $newStatus, 'admin', 'Resi: ' . $trackingNumber);
+    } else {
+        $stmt = $conn->prepare('UPDATE orders SET status = ? WHERE id = ?');
+        $stmt->bind_param('si', $newStatus, $orderId);
+        $stmt->execute();
+        $stmt->close();
+
+        order_log_status($conn, $orderId, $newStatus, 'admin');
+    }
+
+    $shippedAt = null;
+    if ($newStatus === 'dikirim') {
+        $stmt = $conn->prepare('SELECT shipped_at FROM orders WHERE id = ? LIMIT 1');
+        $stmt->bind_param('i', $orderId);
+        $stmt->execute();
+        $shipRow   = $stmt->get_result()->fetch_assoc();
+        $shippedAt = $shipRow['shipped_at'] ?? null;
+        $stmt->close();
+    }
 
     $conn->commit();
     $inTransaction = false;
 
-    sendResponse(true, 'Status pesanan berhasil diperbarui', [
+    $respData = [
         'id'         => (int)$order['id'],
         'order_code' => $order['order_code'],
         'status'     => $newStatus,
-    ], 200);
+    ];
+    if ($newStatus === 'dikirim') {
+        $respData['tracking_number'] = $trackingNumber;
+        $respData['shipped_at']      = $shippedAt;
+    }
+
+    sendResponse(true, 'Status pesanan berhasil diperbarui', $respData, 200);
 } catch (Throwable $e) {
     if ($inTransaction) {
         try {

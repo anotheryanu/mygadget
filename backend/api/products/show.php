@@ -13,7 +13,7 @@ if ($id <= 0) {
 }
 
 $stmt = $conn->prepare(
-    'SELECT id, name, category, brand, price, stock, image_url, description, specifications, created_at
+    'SELECT id, name, category, brand, price, stock, weight_gram, image_url, description, specifications, created_at
      FROM products WHERE id = ?'
 );
 $stmt->bind_param('i', $id);
@@ -27,10 +27,11 @@ if (!$product) {
 }
 
 // Cast tipe & decode JSON specifications
-$product['id']        = (int)$product['id'];
-$product['price']     = (int)$product['price'];
-$product['stock']     = (int)$product['stock'];
-$product['image_url'] = mg_resolve_image_url($product['image_url'] ?? '');
+$product['id']          = (int)$product['id'];
+$product['price']       = (int)$product['price'];
+$product['stock']       = (int)$product['stock'];
+$product['weight_gram'] = (int)$product['weight_gram'];
+$product['image_url']   = mg_resolve_image_url($product['image_url'] ?? '');
 $product['specifications'] = $product['specifications']
     ? json_decode($product['specifications'], true)
     : new stdClass();

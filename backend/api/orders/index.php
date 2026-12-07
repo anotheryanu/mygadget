@@ -35,7 +35,8 @@ try {
     // Ambil daftar pesanan terbaru dulu
     if ($statusFilter !== '') {
         $stmt = $conn->prepare(
-            'SELECT id, order_code, status, payment_method, paid_via, total_price, created_at
+            'SELECT id, order_code, status, payment_method, paid_via, total_price,
+                    shipping_cost, tracking_number, created_at
              FROM orders
              WHERE user_id = ? AND status = ?
              ORDER BY created_at DESC, id DESC
@@ -44,7 +45,8 @@ try {
         $stmt->bind_param('isii', $userId, $statusFilter, $limit, $offset);
     } else {
         $stmt = $conn->prepare(
-            'SELECT id, order_code, status, payment_method, paid_via, total_price, created_at
+            'SELECT id, order_code, status, payment_method, paid_via, total_price,
+                    shipping_cost, tracking_number, created_at
              FROM orders
              WHERE user_id = ?
              ORDER BY created_at DESC, id DESC
@@ -61,16 +63,18 @@ try {
         $oid        = (int)$row['id'];
         $orderIds[] = $oid;
         $orders[]   = [
-            'id'             => $oid,
-            'order_code'     => $row['order_code'],
-            'status'         => $row['status'],
-            'payment_method' => $row['payment_method'],
-            'paid_via'       => $row['paid_via'],
-            'total_price'    => (int)$row['total_price'],
-            'total_items'    => 0,
-            'items_count'    => 0,
-            'created_at'     => $row['created_at'],
-            'preview'        => null,
+            'id'              => $oid,
+            'order_code'      => $row['order_code'],
+            'status'          => $row['status'],
+            'payment_method'  => $row['payment_method'],
+            'paid_via'        => $row['paid_via'],
+            'shipping_cost'   => (int)$row['shipping_cost'],
+            'tracking_number' => $row['tracking_number'],
+            'total_price'     => (int)$row['total_price'],
+            'total_items'     => 0,
+            'items_count'     => 0,
+            'created_at'      => $row['created_at'],
+            'preview'         => null,
         ];
     }
     $stmt->close();

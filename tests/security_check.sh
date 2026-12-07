@@ -414,7 +414,7 @@ if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/data
             --data-binary "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":1}" "${BASE_URL}/api/cart"
         TX_ORDER_B_RAW="$(curl -sS -X POST -H "Content-Type: application/json" -H "Accept: application/json" \
             -K <(printf 'header = "Authorization: Bearer %s"\n' "$TX_TOKEN_B") \
-            --data-binary '{"recipient_name":"Budi B","recipient_phone":"081234567890","shipping_address":"Jl. Isolasi No. 1, Jakarta","payment_method":"transfer_bank"}' \
+            --data-binary '{"recipient_name":"Budi B","recipient_phone":"081234567890","shipping_address":"Jl. Isolasi No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}' \
             "${BASE_URL}/api/orders")"
         TX_ORDER_B_ID="$(printf '%s' "$TX_ORDER_B_RAW" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().lstrip("\ufeff\\")); print((d.get("data") or {}).get("id",""))' 2>/dev/null || echo "")"
 
@@ -440,7 +440,7 @@ if command -v php >/dev/null 2>&1 && [ -r /var/www/html/mygadget-api/config/data
         check_status "H29. Keranjang: quantity melebihi stok ditolak"    "409" "$(http_status POST api/cart "$TX_TOKEN_A" "{\"product_id\":$TX_PROD_OK_ID,\"quantity\":10}")"
 
         # Checkout: keranjang kosong & penerima tidak valid
-        check_status "H30. Checkout: keranjang kosong ditolak"           "409" "$(http_status POST api/orders "$TX_TOKEN_A" '{"recipient_name":"Budi A","recipient_phone":"081234567890","shipping_address":"Jl. Kosong No. 1, Jakarta","payment_method":"transfer_bank"}')"
+        check_status "H30. Checkout: keranjang kosong ditolak"           "409" "$(http_status POST api/orders "$TX_TOKEN_A" '{"recipient_name":"Budi A","recipient_phone":"081234567890","shipping_address":"Jl. Kosong No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}')"
         check_status "H31. Checkout: field penerima tidak valid"         "400" "$(http_status POST api/orders "$TX_TOKEN_B" '{"recipient_name":"A","recipient_phone":"bukan-angka","shipping_address":"pendek","payment_method":"ngawur"}')"
 
         # Injeksi dasar pada status, page, limit endpoint 22 & 28 (tidak boleh 500)

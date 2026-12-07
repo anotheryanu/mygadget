@@ -25,7 +25,7 @@ try {
 
     // Kunci baris pesanan agar klik ganda tidak membuat dua transaksi Midtrans sekaligus
     $stmt = $conn->prepare(
-        'SELECT id, order_code, status, total_price, recipient_name, recipient_phone,
+        'SELECT id, order_code, status, total_price, shipping_cost, recipient_name, recipient_phone,
                 midtrans_order_id, midtrans_redirect_url, midtrans_created_at,
                 TIMESTAMPDIFF(SECOND, midtrans_created_at, NOW()) AS midtrans_age_seconds
          FROM orders
@@ -145,6 +145,18 @@ try {
         ];
     }
     $stmt->close();
+
+    // Tambahkan satu baris "Ongkos Kirim" bila ongkir > 0 agar jumlah item_details == gross_amount
+    $shippingCost = (int)($order['shipping_cost'] ?? 0);
+    if ($shippingCost > 0) {
+        $itemsTotal += $shippingCost;
+        $itemDetails[] = [
+            'id'       => 'SHIPPING',
+            'price'    => $shippingCost,
+            'quantity' => 1,
+            'name'     => 'Ongkos Kirim',
+        ];
+    }
 
     $grossAmount = (int)$order['total_price'];
     if (empty($itemDetails) || $itemsTotal !== $grossAmount) {

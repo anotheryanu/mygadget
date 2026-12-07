@@ -248,22 +248,23 @@ fi
 
 echo ""
 echo "--- [2] Uji Selisih: 1 Pesanan Dibayar (X) + 1 Pesanan Dibatalkan (Y) ---"
-# Pesanan 1: PROD_TOP qty=50, harga=12345 -> total X = 617250, status dibayar
+# Pesanan 1: PROD_TOP qty=50, harga=12345 (subtotal=617250), berat default 500g x 50 = 25000g (25 kg)
+# Ongkir JNE = 10000 + (25-1)*4000 = 106000 -> total_price X = 617250 + 106000 = 723250, status dibayar
 http_call POST api/cart "$TOK_U1" "{\"product_id\":$PROD_TOP_ID,\"quantity\":50}"
 check_code "Tambah PROD_TOP qty=50 ke keranjang -> 201" "201" "$HTTP_CODE"
 
-http_call POST api/orders "$TOK_U1" '{"recipient_name":"Budi Stats","recipient_phone":"081234567890","shipping_address":"Jl. Statistik No. 1, Bandung","payment_method":"transfer_bank"}'
+http_call POST api/orders "$TOK_U1" '{"recipient_name":"Budi Stats","recipient_phone":"081234567890","shipping_address":"Jl. Statistik No. 1, Bandung","payment_method":"transfer_bank","courier_code":"jne"}'
 check_code "Checkout pesanan 1 (akan dibayar) -> 201" "201" "$HTTP_CODE"
 ORDER_PAID_ID=$(php -r '$d=json_decode(ltrim($argv[1],"\\\xEF\xBB\xBF"),true); echo (int)($d["data"]["id"]??0);' "$HTTP_BODY")
 
 http_call POST "api/orders/${ORDER_PAID_ID}/pay" "$TOK_U1"
-check_code "Bayar simulasi pesanan 1 (dibayar, X=617250) -> 200" "200" "$HTTP_CODE"
+check_code "Bayar simulasi pesanan 1 (dibayar, X=723250) -> 200" "200" "$HTTP_CODE"
 
-# Pesanan 2: PROD_CANCEL qty=45, harga=77777 -> total Y = 3499965, lalu dibatalkan
+# Pesanan 2: PROD_CANCEL qty=45, harga=77777 -> lalu dibatalkan
 http_call POST api/cart "$TOK_U1" "{\"product_id\":$PROD_CANCEL_ID,\"quantity\":45}"
 check_code "Tambah PROD_CANCEL qty=45 ke keranjang -> 201" "201" "$HTTP_CODE"
 
-http_call POST api/orders "$TOK_U1" '{"recipient_name":"Budi Batal","recipient_phone":"081234567890","shipping_address":"Jl. Statistik No. 2, Bandung","payment_method":"cod"}'
+http_call POST api/orders "$TOK_U1" '{"recipient_name":"Budi Batal","recipient_phone":"081234567890","shipping_address":"Jl. Statistik No. 2, Bandung","payment_method":"cod","courier_code":"jne"}'
 check_code "Checkout pesanan 2 (akan dibatalkan) -> 201" "201" "$HTTP_CODE"
 ORDER_CANCEL_ID=$(php -r '$d=json_decode(ltrim($argv[1],"\\\xEF\xBB\xBF"),true); echo (int)($d["data"]["id"]??0);' "$HTTP_BODY")
 
@@ -287,9 +288,9 @@ DELTA_REPORT=$(php -r '
 
     $checks = [];
 
-    // 1. Revenue delta == 617250 (hanya pesanan dibayar)
+    // 1. Revenue delta == 723250 (subtotal 617250 + ongkir JNE 25 kg 106000, hanya pesanan dibayar)
     $dRev = ($at["revenue"] ?? -1) - ($bt["revenue"] ?? -1);
-    $checks["rev"] = ($dRev === 617250) ? "OK" : "delta=$dRev";
+    $checks["rev"] = ($dRev === 723250) ? "OK" : "delta=$dRev";
 
     // 2. Orders total delta == 2 & by_status bergeser tepat (+1 dibayar, +1 dibatalkan, lainnya 0)
     $dOrd = ($at["orders_total"] ?? -1) - ($bt["orders_total"] ?? -1);
@@ -307,12 +308,12 @@ DELTA_REPORT=$(php -r '
     $dItems = ($at["items_sold"] ?? -1) - ($bt["items_sold"] ?? -1);
     $checks["items"] = ($dItems === 50) ? "OK" : "delta=$dItems";
 
-    // 4. daily hari ini: revenue +617250, orders +1 (dibatalkan TIDAK ikut)
+    // 4. daily hari ini: revenue +723250, orders +1 (dibatalkan TIDAK ikut)
     $bToday = $b["daily"][count($b["daily"]) - 1] ?? [];
     $aToday = $a["daily"][count($a["daily"]) - 1] ?? [];
     $dDailyRev = ($aToday["revenue"] ?? -1) - ($bToday["revenue"] ?? -1);
     $dDailyOrd = ($aToday["orders"] ?? -1) - ($bToday["orders"] ?? -1);
-    $checks["daily"] = ($dDailyRev === 617250 && $dDailyOrd === 1) ? "OK" : "rev=$dDailyRev ord=$dDailyOrd";
+    $checks["daily"] = ($dDailyRev === 723250 && $dDailyOrd === 1) ? "OK" : "rev=$dDailyRev ord=$dDailyOrd";
 
     // 5. top_products memuat PROD_TOP (qty=50, rev=617250) dan TIDAK memuat PROD_CANCEL
     $top = $a["top_products"] ?? [];
@@ -360,7 +361,7 @@ while IFS='=' read -r k v; do
 done <<< "$DELTA_REPORT"
 
 if [ "${DRES[rev]:-}" = "OK" ]; then
-    pass_test "Selisih revenue naik tepat X=617250 (pesanan dibatalkan tidak dihitung)"
+    pass_test "Selisih revenue naik tepat X=723250 (617250 + ongkir 106000; dibatalkan tidak dihitung)"
 else
     fail_test "Selisih revenue" "${DRES[rev]:-kosong}"
 fi
@@ -378,7 +379,7 @@ else
 fi
 
 if [ "${DRES[daily]:-}" = "OK" ]; then
-    pass_test "Selisih daily hari ini naik tepat revenue=+617250 & orders=+1 (dibatalkan tidak masuk)"
+    pass_test "Selisih daily hari ini naik tepat revenue=+723250 & orders=+1 (dibatalkan tidak masuk)"
 else
     fail_test "Selisih daily hari ini" "${DRES[daily]:-kosong}"
 fi

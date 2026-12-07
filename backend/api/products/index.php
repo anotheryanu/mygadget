@@ -66,7 +66,7 @@ $total = (int)$stmt->get_result()->fetch_assoc()['total'];
 $stmt->close();
 
 // Ambil data
-$sql = "SELECT id, name, category, brand, price, stock, image_url, description, created_at
+$sql = "SELECT id, name, category, brand, price, stock, weight_gram, image_url, description, created_at
         FROM products
         $whereSql
         ORDER BY $orderBy
@@ -84,12 +84,13 @@ $result = $stmt->get_result();
 $products   = [];
 $productIds = [];
 while ($row = $result->fetch_assoc()) {
-    $pid              = (int)$row['id'];
-    $productIds[]     = $pid;
-    $row['id']        = $pid;
-    $row['price']     = (int)$row['price'];
-    $row['stock']     = (int)$row['stock'];
-    $row['image_url'] = mg_resolve_image_url($row['image_url'] ?? '');
+    $pid                = (int)$row['id'];
+    $productIds[]       = $pid;
+    $row['id']          = $pid;
+    $row['price']       = (int)$row['price'];
+    $row['stock']       = (int)$row['stock'];
+    $row['weight_gram'] = (int)$row['weight_gram'];
+    $row['image_url']   = mg_resolve_image_url($row['image_url'] ?? '');
     $row['avg_rating']   = null;
     $row['review_count'] = 0;
     $products[] = $row;

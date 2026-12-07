@@ -80,7 +80,7 @@ echo "==========================================================================
 
 # 1. verify_docs.py
 echo ""
-echo ">>> [1/8] Menjalankan tests/verify_docs.py"
+echo ">>> [1/9] Menjalankan tests/verify_docs.py"
 OUT=$(python3 "$SCRIPT_DIR/verify_docs.py" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -88,7 +88,7 @@ record_summary "verify_docs.py" "$RC" "$OUT"
 
 # 2. security_check.sh (siapkan 2 akun sementara agar semua grup A-H teruji penuh)
 echo ""
-echo ">>> [2/8] Menjalankan tests/security_check.sh"
+echo ">>> [2/9] Menjalankan tests/security_check.sh"
 curl -sS -o /dev/null -X POST -H "Content-Type: application/json" \
     --data-binary "{\"name\":\"Uji RunAll User\",\"email\":\"$SEC_USER\",\"password\":\"$SEC_PASS\",\"password_confirmation\":\"$SEC_PASS\"}" \
     "${BASE_URL}/api/register"
@@ -113,7 +113,7 @@ cleanup
 
 # 3. cart_orders_check.sh
 echo ""
-echo ">>> [3/8] Menjalankan tests/cart_orders_check.sh"
+echo ">>> [3/9] Menjalankan tests/cart_orders_check.sh"
 OUT=$("$SCRIPT_DIR/cart_orders_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -121,7 +121,7 @@ record_summary "cart_orders_check.sh" "$RC" "$OUT"
 
 # 4. midtrans_check.sh
 echo ""
-echo ">>> [4/8] Menjalankan tests/midtrans_check.sh"
+echo ">>> [4/9] Menjalankan tests/midtrans_check.sh"
 OUT=$("$SCRIPT_DIR/midtrans_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -129,7 +129,7 @@ record_summary "midtrans_check.sh" "$RC" "$OUT"
 
 # 5. admin_orders_check.sh
 echo ""
-echo ">>> [5/8] Menjalankan tests/admin_orders_check.sh"
+echo ">>> [5/9] Menjalankan tests/admin_orders_check.sh"
 OUT=$("$SCRIPT_DIR/admin_orders_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -137,7 +137,7 @@ record_summary "admin_orders_check.sh" "$RC" "$OUT"
 
 # 6. status_history_check.sh
 echo ""
-echo ">>> [6/8] Menjalankan tests/status_history_check.sh"
+echo ">>> [6/9] Menjalankan tests/status_history_check.sh"
 OUT=$("$SCRIPT_DIR/status_history_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -145,7 +145,7 @@ record_summary "status_history_check.sh" "$RC" "$OUT"
 
 # 7. reviews_check.sh
 echo ""
-echo ">>> [7/8] Menjalankan tests/reviews_check.sh"
+echo ">>> [7/9] Menjalankan tests/reviews_check.sh"
 OUT=$("$SCRIPT_DIR/reviews_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
@@ -153,11 +153,19 @@ record_summary "reviews_check.sh" "$RC" "$OUT"
 
 # 8. admin_stats_check.sh
 echo ""
-echo ">>> [8/8] Menjalankan tests/admin_stats_check.sh"
+echo ">>> [8/9] Menjalankan tests/admin_stats_check.sh"
 OUT=$("$SCRIPT_DIR/admin_stats_check.sh" "$BASE_URL" 2>&1)
 RC=$?
 printf '%s\n' "$OUT"
 record_summary "admin_stats_check.sh" "$RC" "$OUT"
+
+# 9. shipping_check.sh
+echo ""
+echo ">>> [9/9] Menjalankan tests/shipping_check.sh"
+OUT=$("$SCRIPT_DIR/shipping_check.sh" "$BASE_URL" 2>&1)
+RC=$?
+printf '%s\n' "$OUT"
+record_summary "shipping_check.sh" "$RC" "$OUT"
 
 echo ""
 echo "=============================================================================="

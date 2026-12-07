@@ -232,16 +232,17 @@ fi
 echo ""
 echo "--- [2] Checkout, Batal + Restock, & Bayar Simulasi (Endpoint 21-25) ---"
 http_call POST "api/cart" "$TOKEN_1" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":2}"
-http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Santoso","recipient_phone":"081234567890","shipping_address":"Jl. Merdeka No. 10, Jakarta","payment_method":"transfer_bank","total_price":1,"price":1}'
+http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Santoso","recipient_phone":"081234567890","shipping_address":"Jl. Merdeka No. 10, Jakarta","payment_method":"transfer_bank","courier_code":"jne","shipping_cost":0,"total_price":1,"price":1}'
 check_code "21 checkout sukses" "201" "$HTTP_CODE"
 ORD_1=$(json_get "$HTTP_BODY" "data.id")
 ORD_1_TOTAL=$(json_get "$HTTP_BODY" "data.total_price")
 ST_AFTER_CO=$(get_test_stock)
 
-if [ "$ORD_1_TOTAL" = "200000" ]; then
-    pass_test "Total pesanan dihitung server (200000), field harga palsu klien diabaikan"
+# Produk uji default 500g x 2 = 1000g = 1 kg -> ongkir JNE = 10000 -> total = 200000 + 10000 = 210000
+if [ "$ORD_1_TOTAL" = "210000" ]; then
+    pass_test "Total pesanan dihitung server (subtotal 200000 + ongkir 10000 = 210000), field palsu klien diabaikan"
 else
-    fail_test "Perhitungan harga server" "diharapkan 200000, diterima $ORD_1_TOTAL"
+    fail_test "Perhitungan harga server" "diharapkan 210000, diterima $ORD_1_TOTAL"
 fi
 
 if [ "$ST_AFTER_CO" = "3" ]; then
@@ -269,7 +270,7 @@ fi
 
 # Checkout #2 + Bayar Simulasi
 http_call POST "api/cart" "$TOKEN_1" "{\"product_id\":$TEST_PRODUCT_ID,\"quantity\":1}"
-http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Santoso","recipient_phone":"081234567890","shipping_address":"Jl. Merdeka No. 11, Jakarta","payment_method":"cod"}'
+http_call POST "api/orders" "$TOKEN_1" '{"recipient_name":"Budi Santoso","recipient_phone":"081234567890","shipping_address":"Jl. Merdeka No. 11, Jakarta","payment_method":"cod","courier_code":"jne"}'
 ORD_2=$(json_get "$HTTP_BODY" "data.id")
 
 http_call POST "api/orders/$ORD_2/pay" "$TOKEN_1"
@@ -298,7 +299,7 @@ http_call POST "api/cart" "$TOKEN_2" "{\"product_id\":$TEST_PRODUCT_ID,\"quantit
 
 TMP_R1=$(mktemp)
 TMP_R2=$(mktemp)
-BODY_RACE='{"recipient_name":"Pembeli Balapan","recipient_phone":"081234567890","shipping_address":"Jl. Transaksi Paralel No. 1, Jakarta","payment_method":"transfer_bank"}'
+BODY_RACE='{"recipient_name":"Pembeli Balapan","recipient_phone":"081234567890","shipping_address":"Jl. Transaksi Paralel No. 1, Jakarta","payment_method":"transfer_bank","courier_code":"jne"}'
 
 curl -sS -o /dev/null -w '%{http_code}' -X POST \
     -H "Content-Type: application/json" -H "Accept: application/json" \

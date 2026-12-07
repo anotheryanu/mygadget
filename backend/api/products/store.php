@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../config/app.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/auth.php';
+require_once __DIR__ . '/../../config/shipping.php';
 
 $payload = requireAuth('admin'); // 403 jika bukan admin
 
@@ -15,6 +16,8 @@ $category    = trim($input['category'] ?? '');
 $brand       = trim($input['brand'] ?? '');
 $price       = isset($input['price']) ? (int)$input['price'] : -1;
 $stock       = isset($input['stock']) ? (int)$input['stock'] : -1;
+$hasWeight   = is_array($input) && array_key_exists('weight_gram', $input);
+$weightGram  = MG_PRODUCT_DEFAULT_WEIGHT_GRAM;
 $image_url   = trim($input['image_url'] ?? '');
 $description = trim($input['description'] ?? '');
 $specs       = $input['specifications'] ?? null;
@@ -28,6 +31,14 @@ if (!in_array($category, $allowedCategories, true)) $errors['category'] = 'inval
 if (strlen($brand) < 1 || strlen($brand) > 100) $errors['brand'] = 'invalid_length';
 if ($price < 0) $errors['price'] = 'invalid_value';
 if ($stock < 0) $errors['stock'] = 'invalid_value';
+if ($hasWeight) {
+    $validatedWeight = mg_validate_weight_gram($input['weight_gram']);
+    if ($validatedWeight === false) {
+        $errors['weight_gram'] = 'invalid_value';
+    } else {
+        $weightGram = $validatedWeight;
+    }
+}
 $normalizedImage = mg_normalize_image_for_storage($image_url);
 if ($normalizedImage === false) {
     $errors['image_url'] = 'invalid_url';
@@ -44,12 +55,12 @@ if (!empty($errors)) {
 $specsJson = $specs !== null ? json_encode($specs, JSON_UNESCAPED_UNICODE) : null;
 
 $stmt = $conn->prepare(
-    'INSERT INTO products (name, category, brand, price, stock, image_url, description, specifications)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO products (name, category, brand, price, stock, weight_gram, image_url, description, specifications)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
 );
 $stmt->bind_param(
-    'sssiisss',
-    $name, $category, $brand, $price, $stock, $image_url, $description, $specsJson
+    'sssiiisss',
+    $name, $category, $brand, $price, $stock, $weightGram, $image_url, $description, $specsJson
 );
 
 if (!$stmt->execute()) {
@@ -66,6 +77,7 @@ sendResponse(true, 'Produk berhasil ditambahkan', [
     'brand'          => $brand,
     'price'          => $price,
     'stock'          => $stock,
+    'weight_gram'    => $weightGram,
     'image_url'      => mg_resolve_image_url($image_url),
     'description'    => $description,
     'specifications' => $specs ?? new stdClass(),

@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/orders.php';
+require_once __DIR__ . '/../../config/shipping.php';
 
 $payload = requireAuth();
 $userId  = (int)$payload['sub'];
@@ -49,6 +50,19 @@ if (!in_array($paymentMethod, MG_PAYMENT_METHODS, true)) {
     $errors['payment_method'] = 'Metode pembayaran tidak valid';
 }
 
+$courierCodeRaw = isset($input['courier_code']) && is_string($input['courier_code'])
+    ? strtolower(trim($input['courier_code']))
+    : '';
+$courier = null;
+if ($courierCodeRaw === '') {
+    $errors['courier_code'] = 'Kurir pengiriman wajib dipilih';
+} else {
+    $courier = mg_find_active_courier($conn, $courierCodeRaw);
+    if ($courier === null) {
+        $errors['courier_code'] = 'Kurir pengiriman tidak valid atau tidak aktif';
+    }
+}
+
 if (!empty($errors)) {
     sendError('Validasi checkout gagal', $errors, 400);
 }
@@ -63,7 +77,7 @@ try {
     // 1. Ambil seluruh isi keranjang + kunci baris produk urut p.id ASC (mencegah deadlock)
     $stmt = $conn->prepare(
         'SELECT c.id AS cart_id, c.product_id, c.quantity,
-                p.name AS product_name, p.price AS unit_price, p.stock, p.image_url
+                p.name AS product_name, p.price AS unit_price, p.stock, p.weight_gram, p.image_url
          FROM cart_items c
          JOIN products p ON p.id = c.product_id
          WHERE c.user_id = ?
@@ -85,8 +99,10 @@ try {
         sendError('Keranjang kosong', ['cart' => 'empty'], 409);
     }
 
-    // 2. Cek stok setiap item dan hitung total harga di server (abaikan nilai harga/total klien)
-    $totalPrice = 0;
+    // 2. Cek stok setiap item & hitung subtotal, berat total, ongkir, dan total_price di server
+    // (abaikan seluruh nilai harga/ongkir/total dari klien)
+    $subtotal        = 0;
+    $totalWeightGram = 0;
     foreach ($cartItems as $ci) {
         $stock = (int)$ci['stock'];
         $qty   = (int)$ci['quantity'];
@@ -103,8 +119,14 @@ try {
                 'available_stock' => $stock,
             ], 409);
         }
-        $totalPrice += ((int)$ci['unit_price']) * $qty;
+        $subtotal        += ((int)$ci['unit_price']) * $qty;
+        $totalWeightGram += ((int)$ci['weight_gram']) * $qty;
     }
+
+    $shippingCost        = mg_calculate_shipping_cost($courier, $totalWeightGram);
+    $shippingCourierCode = $courier['code'];
+    $shippingCourierName = $courier['name'];
+    $totalPrice          = $subtotal + $shippingCost;
 
     // 3 & 4 & 5. Buat order_code unik (maks 5 percobaan) dan INSERT orders
     $status      = 'menunggu_pembayaran';
@@ -114,14 +136,21 @@ try {
         try {
             $stmt = $conn->prepare(
                 'INSERT INTO orders
-                 (order_code, user_id, total_price, payment_method, status, recipient_name, recipient_phone, shipping_address)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                 (order_code, user_id, total_price, subtotal, shipping_cost,
+                  shipping_courier_code, shipping_courier_name, total_weight_gram,
+                  payment_method, status, recipient_name, recipient_phone, shipping_address)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->bind_param(
-                'siisssss',
+                'siiiississsss',
                 $orderCode,
                 $userId,
                 $totalPrice,
+                $subtotal,
+                $shippingCost,
+                $shippingCourierCode,
+                $shippingCourierName,
+                $totalWeightGram,
                 $paymentMethod,
                 $status,
                 $recipientName,
