@@ -256,7 +256,181 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Kartu 2: Pengiriman -->
+                    <!-- Kartu 1c: Pengiriman (Kurir, Berat, Ongkir, & Nomor Resi; disembunyikan untuk pesanan lama tanpa kurir) -->
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardDetailCourierShipping"
+                        style="@style/Widget.MyGadget.Card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_md"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="@dimen/space_lg">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/order_detail_courier_card_title"
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_subtitle"
+                                android:textStyle="bold" />
+
+                            <!-- Kurir -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_md"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_courier_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailCourierName"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <!-- Berat -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_weight_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailTotalWeight"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <!-- Ongkos Kirim -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_shipping_fee_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailShippingFeeCard"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <!-- Waktu Dikirim (tampil bila shipped_at terisi) -->
+                            <LinearLayout
+                                android:id="@+id/rowDetailShippedAt"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_shipped_at_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailShippedAt"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="@dimen/stroke_thin"
+                                android:layout_marginVertical="@dimen/space_md"
+                                android:background="@color/border_default" />
+
+                            <!-- Baris Nomor Resi + Tombol Salin -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginEnd="@dimen/space_sm"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="@string/order_detail_tracking_label"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11.5sp" />
+
+                                    <TextView
+                                        android:id="@+id/tvDetailTrackingNumber"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:text="@string/order_detail_tracking_empty"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="@dimen/text_body" />
+                                </LinearLayout>
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnCopyTrackingNumber"
+                                    style="@style/Widget.MyGadget.Button.Outlined"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="@dimen/touch_target_min"
+                                    android:paddingHorizontal="@dimen/space_md"
+                                    android:text="@string/order_action_copy"
+                                    android:textSize="@dimen/text_caption"
+                                    android:visibility="gone" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <!-- Kartu 2: Alamat Pengiriman -->
                     <com.google.android.material.card.MaterialCardView
                         style="@style/Widget.MyGadget.Card"
                         android:layout_width="match_parent"
@@ -273,7 +447,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="sans-serif-medium"
-                                android:text="@string/order_detail_shipping_title"
+                                android:text="@string/order_detail_address_title"
                                 android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_subtitle"
                                 android:textStyle="bold" />
@@ -416,16 +590,39 @@
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
+                                    android:text="@string/order_detail_subtotal_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailSubtotal"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
                                     android:text="@string/order_detail_shipping_fee_label"
                                     android:textColor="@color/text_secondary"
                                     android:textSize="@dimen/text_caption" />
 
                                 <TextView
+                                    android:id="@+id/tvDetailShippingCost"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:fontFamily="sans-serif-medium"
-                                    android:text="@string/order_detail_shipping_free"
-                                    android:textColor="@color/status_success_text"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_caption" />
                             </LinearLayout>
 

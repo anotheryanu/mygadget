@@ -1,21 +1,34 @@
 package com.mygadget.app;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.TextWatcher;
 import android.util.Log;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.mygadget.app.adapters.OrderItemAdapter;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
@@ -27,6 +40,7 @@ import com.mygadget.app.utils.TokenManager;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import okhttp3.ResponseBody;
@@ -48,17 +62,36 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
 
     private View rootView;
     private View layoutActions;
+    private View cardShipping;
+    private TextView tvCourierName;
+    private TextView tvTotalWeight;
+    private TextView tvShippingFeeCard;
+    private View rowShippedAt;
+    private TextView tvShippedAt;
+    private TextView tvTrackingNumber;
+    private MaterialButton btnCopyTracking;
+    private TextView tvSubtotal;
+    private TextView tvShippingCost;
+    private TextView tvGrandTotal;
     private TextView tvStatus;
     private TextView tvStatusNote;
     private MaterialButton btnAdvanceStatus;
     private Snackbar activeSnackbar;
 
     private ApiService apiService;
+    private Call<ResponseBody> detailCall;
     private Call<ResponseBody> updateCall;
 
     private int orderId = 0;
     private String currentStatus = "";
     private String currentPaidVia = "";
+    private String currentCourierName = "";
+    private int currentTotalWeightGram = 0;
+    private long currentSubtotal = 0L;
+    private long currentShippingCost = 0L;
+    private long currentTotalPrice = 0L;
+    private String currentTrackingNumber = "";
+    private String currentShippedAt = "";
     private boolean isUpdating = false;
 
     @Override
@@ -87,6 +120,17 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         InsetsHelper.applyBottomNavBarInset(layoutActions);
         InsetsHelper.applyBottomNavBarInset(findViewById(R.id.scrollAdminOrderDetail));
 
+        cardShipping = findViewById(R.id.cardAdminDetailShipping);
+        tvCourierName = findViewById(R.id.tvAdminDetailCourierName);
+        tvTotalWeight = findViewById(R.id.tvAdminDetailTotalWeight);
+        tvShippingFeeCard = findViewById(R.id.tvAdminDetailShippingFeeCard);
+        rowShippedAt = findViewById(R.id.rowAdminDetailShippedAt);
+        tvShippedAt = findViewById(R.id.tvAdminDetailShippedAt);
+        tvTrackingNumber = findViewById(R.id.tvAdminDetailTrackingNumber);
+        btnCopyTracking = findViewById(R.id.btnAdminCopyTracking);
+        tvSubtotal = findViewById(R.id.tvAdminDetailSubtotal);
+        tvShippingCost = findViewById(R.id.tvAdminDetailShippingCost);
+        tvGrandTotal = findViewById(R.id.tvAdminDetailGrandTotal);
         tvStatus = findViewById(R.id.tvAdminDetailStatus);
         tvStatusNote = findViewById(R.id.tvAdminDetailStatusNote);
         btnAdvanceStatus = findViewById(R.id.btnAdminAdvanceStatus);
@@ -108,7 +152,11 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         }
 
         bindOrder(order);
+        loadFullOrderDetail();
 
+        if (btnCopyTracking != null) {
+            btnCopyTracking.setOnClickListener(v -> copyTrackingNumber());
+        }
         btnAdvanceStatus.setOnClickListener(v -> {
             if (!isUpdating) {
                 confirmAdvanceStatus();
@@ -138,6 +186,17 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         String recipientPhone = ApiUtils.getString(order, "recipient_phone", "-");
         String shippingAddress = ApiUtils.getString(order, "shipping_address", "-");
         long totalPrice = ApiUtils.getLong(order, "total_price");
+        long shippingCost = ApiUtils.getLong(order, "shipping_cost");
+        long subtotal = order.containsKey("subtotal")
+                ? ApiUtils.getLong(order, "subtotal")
+                : Math.max(0L, totalPrice - shippingCost);
+        currentTotalPrice = totalPrice;
+        currentShippingCost = shippingCost;
+        currentSubtotal = subtotal;
+        currentCourierName = ApiUtils.getString(order, "shipping_courier_name", "").trim();
+        currentTotalWeightGram = ApiUtils.getInt(order, "total_weight_gram");
+        currentTrackingNumber = ApiUtils.getString(order, "tracking_number", "").trim();
+        currentShippedAt = ApiUtils.getString(order, "shipped_at", "").trim();
 
         ((TextView) findViewById(R.id.tvAdminDetailCode)).setText(orderCode);
         ((TextView) findViewById(R.id.tvAdminDetailDate)).setText(OrderStatusHelper.formatOrderDate(createdAt));
@@ -194,9 +253,112 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
 
         ((TextView) findViewById(R.id.tvAdminDetailTotalItems))
                 .setText(getString(R.string.orders_item_count, Math.max(totalItems, 0)));
-        ((TextView) findViewById(R.id.tvAdminDetailGrandTotal)).setText(ApiUtils.formatRupiah(totalPrice));
 
+        updateShippingAndPaymentUi();
         updateStatusUi();
+    }
+
+    /** Memuat detail lengkap dari GET api/orders/{id} (admin diizinkan) agar kurir, berat, subtotal, dan shipped_at lengkap. */
+    private void loadFullOrderDetail() {
+        if (orderId <= 0 || apiService == null) return;
+        if (detailCall != null) {
+            detailCall.cancel();
+        }
+        detailCall = apiService.getOrderDetail(orderId);
+        detailCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (response.code() == 401 || !response.isSuccessful() || response.body() == null) return;
+
+                try {
+                    Map<String, Object> body = ApiUtils.readJson(response.body());
+                    if (body != null && body.get("data") instanceof Map) {
+                        Map<String, Object> data = (Map<String, Object>) body.get("data");
+                        String serverStatus = ApiUtils.getString(data, "status", "").trim();
+                        if (!serverStatus.isEmpty()) {
+                            currentStatus = serverStatus;
+                        }
+                        String serverPaidVia = ApiUtils.getString(data, "paid_via", "").trim();
+                        if (!serverPaidVia.isEmpty()) {
+                            currentPaidVia = serverPaidVia;
+                        }
+                        currentTotalPrice = ApiUtils.getLong(data, "total_price");
+                        currentShippingCost = ApiUtils.getLong(data, "shipping_cost");
+                        currentSubtotal = data.containsKey("subtotal")
+                                ? ApiUtils.getLong(data, "subtotal")
+                                : currentTotalPrice;
+                        currentCourierName = ApiUtils.getString(data, "shipping_courier_name", "").trim();
+                        currentTotalWeightGram = ApiUtils.getInt(data, "total_weight_gram");
+                        currentTrackingNumber = ApiUtils.getString(data, "tracking_number", "").trim();
+                        currentShippedAt = ApiUtils.getString(data, "shipped_at", "").trim();
+
+                        updateShippingAndPaymentUi();
+                        updateStatusUi();
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Gagal parse detail lengkap pesanan admin", e);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                // Tetap tampilkan data awal dari EXTRA_ORDER_JSON jika pemuatan detail tambahan gagal
+            }
+        });
+    }
+
+    private void updateShippingAndPaymentUi() {
+        if (cardShipping != null) {
+            if (!currentCourierName.isEmpty() || !currentTrackingNumber.isEmpty()) {
+                cardShipping.setVisibility(View.VISIBLE);
+                tvCourierName.setText(currentCourierName.isEmpty() ? "-" : currentCourierName);
+                tvTotalWeight.setText(OrderStatusHelper.formatWeight(currentTotalWeightGram));
+                tvShippingFeeCard.setText(ApiUtils.formatRupiah(currentShippingCost));
+
+                if (!currentShippedAt.isEmpty()) {
+                    rowShippedAt.setVisibility(View.VISIBLE);
+                    tvShippedAt.setText(OrderStatusHelper.formatOrderDate(currentShippedAt));
+                } else {
+                    rowShippedAt.setVisibility(View.GONE);
+                }
+
+                if (!currentTrackingNumber.isEmpty()) {
+                    tvTrackingNumber.setText(currentTrackingNumber);
+                    tvTrackingNumber.setTextColor(ContextCompat.getColor(this, R.color.primary_navy));
+                    tvTrackingNumber.setTypeface(null, Typeface.BOLD);
+                    btnCopyTracking.setVisibility(View.VISIBLE);
+                } else {
+                    tvTrackingNumber.setText(R.string.order_detail_tracking_empty);
+                    tvTrackingNumber.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                    tvTrackingNumber.setTypeface(null, Typeface.NORMAL);
+                    btnCopyTracking.setVisibility(View.GONE);
+                }
+            } else {
+                cardShipping.setVisibility(View.GONE);
+            }
+        }
+
+        if (tvSubtotal != null) {
+            tvSubtotal.setText(ApiUtils.formatRupiah(currentSubtotal));
+        }
+        if (tvShippingCost != null) {
+            tvShippingCost.setText(ApiUtils.formatRupiah(currentShippingCost));
+        }
+        if (tvGrandTotal != null) {
+            tvGrandTotal.setText(ApiUtils.formatRupiah(currentTotalPrice));
+        }
+    }
+
+    private void copyTrackingNumber() {
+        if (currentTrackingNumber.isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            ClipData clip = ClipData.newPlainText(getString(R.string.order_detail_tracking_label), currentTrackingNumber);
+            clipboard.setPrimaryClip(clip);
+            showInfoSnackbar(getString(R.string.order_tracking_copied));
+        }
     }
 
     private void updateStatusUi() {
@@ -224,37 +386,92 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
     }
 
     private void confirmAdvanceStatus() {
-        final String targetStatus;
-        final int titleRes;
-        final int msgRes;
-
         if (OrderStatusHelper.STATUS_PAID.equals(currentStatus)) {
-            targetStatus = OrderStatusHelper.STATUS_SHIPPED;
-            titleRes = R.string.admin_order_confirm_ship_title;
-            msgRes = R.string.admin_order_confirm_ship_msg;
+            showShipOrderDialog();
         } else if (OrderStatusHelper.STATUS_SHIPPED.equals(currentStatus)) {
-            targetStatus = OrderStatusHelper.STATUS_DONE;
-            titleRes = R.string.admin_order_confirm_complete_title;
-            msgRes = R.string.admin_order_confirm_complete_msg;
-        } else {
-            return;
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.admin_order_confirm_complete_title)
+                    .setMessage(R.string.admin_order_confirm_complete_msg)
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.admin_order_confirm_ok,
+                            (d, which) -> executeStatusUpdate(OrderStatusHelper.STATUS_DONE, null))
+                    .show();
         }
-
-        new AlertDialog.Builder(this)
-                .setTitle(titleRes)
-                .setMessage(msgRes)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.admin_order_confirm_ok, (d, which) -> executeStatusUpdate(targetStatus))
-                .show();
     }
 
-    private void executeStatusUpdate(@NonNull String targetStatus) {
+    /** Dialog input Nomor Resi wajib saat admin mengubah status dari dibayar -> dikirim. */
+    private void showShipOrderDialog() {
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_admin_ship_order, null);
+        TextView tvCourier = dialogView.findViewById(R.id.tvDialogShipCourier);
+        TextInputLayout tilTracking = dialogView.findViewById(R.id.tilDialogTrackingNumber);
+        TextInputEditText etTracking = dialogView.findViewById(R.id.etDialogTrackingNumber);
+
+        String courierDisplay = currentCourierName.isEmpty() ? "-" : currentCourierName;
+        tvCourier.setText(getString(R.string.admin_ship_dialog_courier, courierDisplay));
+
+        etTracking.setFilters(new InputFilter[]{
+                new InputFilter.AllCaps(),
+                new InputFilter.LengthFilter(30)
+        });
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.admin_ship_dialog_title)
+                .setView(dialogView)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.admin_ship_dialog_submit, null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnSubmit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            btnSubmit.setEnabled(false);
+
+            etTracking.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    String raw = s != null ? s.toString().trim() : "";
+                    boolean valid = OrderStatusHelper.isValidTrackingNumber(raw);
+                    btnSubmit.setEnabled(valid);
+                    if (raw.isEmpty() || valid) {
+                        tilTracking.setError(null);
+                    } else {
+                        tilTracking.setError(getString(R.string.admin_ship_dialog_tracking_error));
+                    }
+                }
+            });
+
+            btnSubmit.setOnClickListener(v -> {
+                String raw = etTracking.getText() != null ? etTracking.getText().toString().trim() : "";
+                if (!OrderStatusHelper.isValidTrackingNumber(raw)) {
+                    tilTracking.setError(getString(R.string.admin_ship_dialog_tracking_error));
+                    return;
+                }
+                String upperTracking = raw.toUpperCase(Locale.US);
+                dialog.dismiss();
+                executeStatusUpdate(OrderStatusHelper.STATUS_SHIPPED, upperTracking);
+            });
+        });
+
+        dialog.show();
+    }
+
+    private void executeStatusUpdate(@NonNull String targetStatus, @Nullable String trackingNumber) {
         if (isUpdating) return;
         dismissSnackbar();
         setUpdating(true);
 
         Map<String, Object> body = new HashMap<>();
         body.put("status", targetStatus);
+        if (trackingNumber != null && !trackingNumber.trim().isEmpty()) {
+            body.put("tracking_number", trackingNumber.trim());
+        }
 
         if (updateCall != null) updateCall.cancel();
         updateCall = apiService.updateAdminOrderStatus(orderId, body);
@@ -282,13 +499,27 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
                                 if (!serverStatus.trim().isEmpty()) {
                                     updatedStatus = serverStatus.trim();
                                 }
+                                String serverTracking = ApiUtils.getString(data, "tracking_number", "").trim();
+                                if (!serverTracking.isEmpty()) {
+                                    currentTrackingNumber = serverTracking;
+                                }
+                                String serverShippedAt = ApiUtils.getString(data, "shipped_at", "").trim();
+                                if (!serverShippedAt.isEmpty()) {
+                                    currentShippedAt = serverShippedAt;
+                                }
                             }
                         } catch (Exception ignored) {
                         }
                     }
 
                     currentStatus = updatedStatus;
+                    if (OrderStatusHelper.STATUS_SHIPPED.equals(currentStatus)
+                            && currentTrackingNumber.isEmpty()
+                            && trackingNumber != null) {
+                        currentTrackingNumber = trackingNumber.trim().toUpperCase(Locale.US);
+                    }
                     setResult(RESULT_OK);
+                    updateShippingAndPaymentUi();
                     updateStatusUi();
 
                     String statusLabel = OrderStatusHelper.STATUS_SHIPPED.equals(currentStatus)
@@ -318,7 +549,8 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed() || call.isCanceled()) return;
                 setUpdating(false);
                 Log.e(TAG, "Gagal koneksi ubah status admin: " + t.getMessage());
-                showRetrySnackbar(getString(R.string.error_network), () -> executeStatusUpdate(targetStatus));
+                showRetrySnackbar(getString(R.string.error_network),
+                        () -> executeStatusUpdate(targetStatus, trackingNumber));
             }
         });
     }
@@ -372,6 +604,10 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (detailCall != null) {
+            detailCall.cancel();
+            detailCall = null;
+        }
         if (updateCall != null) {
             updateCall.cancel();
             updateCall = null;

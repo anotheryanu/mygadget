@@ -176,4 +176,30 @@ public final class OrderStatusHelper {
         }
         return trimmed;
     }
+
+    /** Format berat dalam gram menjadi label singkat Indonesia ("500 g", "1 kg", "2,4 kg"). */
+    @NonNull
+    public static String formatWeight(int weightGram) {
+        if (weightGram <= 0) {
+            return "-";
+        }
+        if (weightGram < 1000) {
+            return weightGram + " g";
+        }
+        if (weightGram % 1000 == 0) {
+            return (weightGram / 1000) + " kg";
+        }
+        Locale localeID = Locale.forLanguageTag("id-ID");
+        if (weightGram % 100 == 0) {
+            return String.format(localeID, "%.1f kg", weightGram / 1000.0);
+        }
+        return String.format(localeID, "%.2f kg", weightGram / 1000.0);
+    }
+
+    /** Validasi nomor resi: 8-30 karakter, hanya huruf, angka, dan tanda minus. */
+    public static boolean isValidTrackingNumber(@Nullable String raw) {
+        if (raw == null) return false;
+        String trimmed = raw.trim();
+        return trimmed.matches("^[A-Za-z0-9-]{8,30}$");
+    }
 }

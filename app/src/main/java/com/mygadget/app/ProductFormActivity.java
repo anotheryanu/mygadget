@@ -59,7 +59,7 @@ public class ProductFormActivity extends AppCompatActivity {
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
-    private TextInputEditText etName, etBrand, etPrice, etStock, etDescription, etSpecifications;
+    private TextInputEditText etName, etBrand, etPrice, etStock, etWeight, etDescription, etSpecifications;
     private MaterialAutoCompleteTextView actCategory;
     private ImageView imgPreview;
     private MaterialButton btnSave, btnPickImage;
@@ -97,6 +97,7 @@ public class ProductFormActivity extends AppCompatActivity {
         etBrand = findViewById(R.id.etFormBrand);
         etPrice = findViewById(R.id.etFormPrice);
         etStock = findViewById(R.id.etFormStock);
+        etWeight = findViewById(R.id.etFormWeight);
         etDescription = findViewById(R.id.etFormDescription);
         etSpecifications = findViewById(R.id.etFormSpecifications);
         actCategory = findViewById(R.id.actFormCategory);
@@ -122,6 +123,7 @@ public class ProductFormActivity extends AppCompatActivity {
             toolbar.setTitle("Tambah Produk");
             btnSave.setText("Simpan Produk");
             actCategory.setText(CATEGORIES[0], false);
+            etWeight.setText("500");
         }
 
         btnPickImage.setOnClickListener(v -> imagePicker.launch("image/*"));
@@ -157,6 +159,8 @@ public class ProductFormActivity extends AppCompatActivity {
                             etBrand.setText(ApiUtils.getString(data, "brand", ""));
                             etPrice.setText(String.valueOf(ApiUtils.getLong(data, "price")));
                             etStock.setText(String.valueOf(ApiUtils.getInt(data, "stock")));
+                            int weightGram = ApiUtils.getInt(data, "weight_gram");
+                            etWeight.setText(String.valueOf(weightGram > 0 ? weightGram : 500));
                             etDescription.setText(ApiUtils.getString(data, "description", ""));
 
                             String category = ApiUtils.getString(data, "category", "");
@@ -331,6 +335,7 @@ public class ProductFormActivity extends AppCompatActivity {
         body.put("brand", textOf(etBrand).trim());
         body.put("price", Long.parseLong(textOf(etPrice).trim()));
         body.put("stock", Integer.parseInt(textOf(etStock).trim()));
+        body.put("weight_gram", Integer.parseInt(textOf(etWeight).trim()));
         body.put("image_url", imageUrl != null ? imageUrl : "");
         body.put("description", textOf(etDescription).trim());
         // Kirim LinkedHashMap non-null (kosong -> {}) agar Gson selalu menyertakan key "specifications"
@@ -421,12 +426,14 @@ public class ProductFormActivity extends AppCompatActivity {
         etBrand.setError(null);
         etPrice.setError(null);
         etStock.setError(null);
+        etWeight.setError(null);
 
         String name = textOf(etName).trim();
         String brand = textOf(etBrand).trim();
         String category = actCategory.getText().toString().trim();
         String priceText = textOf(etPrice).trim();
         String stockText = textOf(etStock).trim();
+        String weightText = textOf(etWeight).trim();
 
         if (name.length() < 2 || name.length() > 150) {
             etName.setError("Nama produk 2–150 karakter");
@@ -471,6 +478,20 @@ public class ProductFormActivity extends AppCompatActivity {
         if (stock < 0) {
             etStock.setError("Stok tidak boleh negatif");
             etStock.requestFocus();
+            return false;
+        }
+
+        int weight;
+        try {
+            weight = Integer.parseInt(weightText);
+        } catch (NumberFormatException e) {
+            etWeight.setError("Berat harus berupa angka (gram)");
+            etWeight.requestFocus();
+            return false;
+        }
+        if (weight < 1 || weight > 100000) {
+            etWeight.setError("Berat harus antara 1 sampai 100.000 gram");
+            etWeight.requestFocus();
             return false;
         }
 

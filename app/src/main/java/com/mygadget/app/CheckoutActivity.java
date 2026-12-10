@@ -15,15 +15,19 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
+import com.mygadget.app.models.ShippingOption;
 import com.mygadget.app.utils.ApiUtils;
 import com.mygadget.app.utils.InsetsHelper;
 import com.mygadget.app.utils.OrderStatusHelper;
@@ -65,7 +69,16 @@ public class CheckoutActivity extends AppCompatActivity {
 
     private LinearLayout layoutCheckoutItems;
     private TextView tvCheckoutItemCount;
+    private TextView tvCheckoutSubtotal;
+    private TextView tvCheckoutShippingCost;
+    private TextView tvCheckoutSummaryTotal;
     private TextView tvCheckoutTotalPrice;
+    private TextView tvCheckoutTotalWeight;
+    private View layoutShippingLoading;
+    private View layoutShippingError;
+    private TextView tvShippingError;
+    private View btnShippingRetry;
+    private LinearLayout layoutShippingOptions;
     private TextInputLayout tilRecipientName;
     private TextInputLayout tilRecipientPhone;
     private TextInputLayout tilShippingAddress;
@@ -78,9 +91,16 @@ public class CheckoutActivity extends AppCompatActivity {
 
     private ApiService apiService;
     private Call<ResponseBody> loadCartCall;
+    private Call<ResponseBody> loadShippingCall;
     private Call<ResponseBody> createOrderCall;
 
     private final List<Map<String, Object>> cartItems = new ArrayList<>();
+    private final List<ShippingOption> shippingOptions = new ArrayList<>();
+    @Nullable
+    private ShippingOption selectedShippingOption = null;
+    private long cartSubtotal = 0L;
+    private int totalWeightGram = 0;
+    private boolean isShippingLoaded = false;
     private boolean isSubmitting = false;
 
     @Override
@@ -109,7 +129,16 @@ public class CheckoutActivity extends AppCompatActivity {
 
         layoutCheckoutItems = findViewById(R.id.layoutCheckoutItems);
         tvCheckoutItemCount = findViewById(R.id.tvCheckoutItemCount);
+        tvCheckoutSubtotal = findViewById(R.id.tvCheckoutSubtotal);
+        tvCheckoutShippingCost = findViewById(R.id.tvCheckoutShippingCost);
+        tvCheckoutSummaryTotal = findViewById(R.id.tvCheckoutSummaryTotal);
         tvCheckoutTotalPrice = findViewById(R.id.tvCheckoutTotalPrice);
+        tvCheckoutTotalWeight = findViewById(R.id.tvCheckoutTotalWeight);
+        layoutShippingLoading = findViewById(R.id.layoutShippingLoading);
+        layoutShippingError = findViewById(R.id.layoutShippingError);
+        tvShippingError = findViewById(R.id.tvShippingError);
+        btnShippingRetry = findViewById(R.id.btnShippingRetry);
+        layoutShippingOptions = findViewById(R.id.layoutShippingOptions);
         tilRecipientName = findViewById(R.id.tilRecipientName);
         tilRecipientPhone = findViewById(R.id.tilRecipientPhone);
         tilShippingAddress = findViewById(R.id.tilShippingAddress);
@@ -129,9 +158,12 @@ public class CheckoutActivity extends AppCompatActivity {
 
         btnExplore.setOnClickListener(v -> openCatalogScreen());
         btnRetry.setOnClickListener(v -> loadCartSummary());
+        if (btnShippingRetry != null) {
+            btnShippingRetry.setOnClickListener(v -> loadShippingOptions());
+        }
         btnPlaceOrder.setOnClickListener(v -> validateAndSubmitOrder());
 
-        tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(0L));
+        updatePriceSummaryUi();
         loadCartSummary();
     }
 
@@ -181,7 +213,11 @@ public class CheckoutActivity extends AppCompatActivity {
             btnPlaceOrder.setText(R.string.checkout_submitting);
             if (progressSubmit != null) progressSubmit.setVisibility(View.VISIBLE);
         } else {
-            boolean ready = !cartItems.isEmpty() && scrollCheckout != null && scrollCheckout.getVisibility() == View.VISIBLE;
+            boolean ready = !cartItems.isEmpty()
+                    && isShippingLoaded
+                    && selectedShippingOption != null
+                    && scrollCheckout != null
+                    && scrollCheckout.getVisibility() == View.VISIBLE;
             btnPlaceOrder.setEnabled(ready);
             btnPlaceOrder.setText(R.string.checkout_place_order);
             if (progressSubmit != null) progressSubmit.setVisibility(View.GONE);
@@ -257,30 +293,35 @@ public class CheckoutActivity extends AppCompatActivity {
                     cartItems.addAll(loaded);
 
                     if (cartItems.isEmpty()) {
-                        tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(0L));
+                        cartSubtotal = 0L;
+                        selectedShippingOption = null;
+                        isShippingLoaded = false;
+                        updatePriceSummaryUi();
                         showState(UiState.EMPTY, getString(R.string.cart_empty_title), getString(R.string.cart_empty_desc));
                         return;
                     }
 
-                    long totalPrice = 0L;
+                    long subtotalPrice = 0L;
                     int totalItems = 0;
                     if (parsed != null && parsed.get("summary") instanceof Map) {
                         @SuppressWarnings("unchecked")
                         Map<String, Object> summary = (Map<String, Object>) parsed.get("summary");
-                        totalPrice = ApiUtils.getLong(summary, "total_price");
+                        subtotalPrice = ApiUtils.getLong(summary, "total_price");
                         totalItems = ApiUtils.getInt(summary, "total_items");
                     } else {
                         for (Map<String, Object> item : cartItems) {
                             int q = ApiUtils.getInt(item, "quantity");
                             totalItems += q;
-                            totalPrice += item.containsKey("subtotal")
+                            subtotalPrice += item.containsKey("subtotal")
                                     ? ApiUtils.getLong(item, "subtotal")
                                     : ApiUtils.getLong(item, "price") * q;
                         }
                     }
 
-                    bindSummaryItems(totalItems, totalPrice);
+                    cartSubtotal = subtotalPrice;
+                    bindSummaryItems(totalItems, subtotalPrice);
                     showState(UiState.CONTENT, null, null);
+                    loadShippingOptions();
                 } catch (Exception e) {
                     if (BuildConfig.DEBUG) {
                         Log.e(TAG, "Parsing keranjang checkout gagal: " + e.getMessage());
@@ -349,8 +390,202 @@ public class CheckoutActivity extends AppCompatActivity {
         if (tvCheckoutItemCount != null) {
             tvCheckoutItemCount.setText(getString(R.string.orders_item_count, totalItems));
         }
+        updatePriceSummaryUi();
+    }
+
+    // ---------------- MUAT OPSI PENGIRIMAN (GET api/shipping/options) ----------------
+
+    private void loadShippingOptions() {
+        if (isFinishing() || isDestroyed() || apiService == null) return;
+
+        if (loadShippingCall != null) {
+            loadShippingCall.cancel();
+        }
+        isShippingLoaded = false;
+        selectedShippingOption = null;
+        shippingOptions.clear();
+        if (layoutShippingOptions != null) layoutShippingOptions.removeAllViews();
+        if (layoutShippingLoading != null) layoutShippingLoading.setVisibility(View.VISIBLE);
+        if (layoutShippingError != null) layoutShippingError.setVisibility(View.GONE);
+        if (tvCheckoutTotalWeight != null) tvCheckoutTotalWeight.setVisibility(View.GONE);
+        updatePriceSummaryUi();
+        updateSubmitButtonState();
+
+        loadShippingCall = apiService.getShippingOptions();
+        loadShippingCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (layoutShippingLoading != null) layoutShippingLoading.setVisibility(View.GONE);
+                if (response.code() == 401) return;
+
+                if (response.code() == 409) {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.getString(error, "message",
+                            "Keranjang kosong atau stok berubah. Silakan periksa kembali keranjang.");
+                    Toast.makeText(CheckoutActivity.this, msg, Toast.LENGTH_LONG).show();
+                    Intent result = new Intent();
+                    result.putExtra(EXTRA_CONFLICT_MESSAGE, msg);
+                    setResult(RESULT_CANCELED, result);
+                    finish();
+                    return;
+                }
+
+                if (!response.isSuccessful() || response.body() == null) {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error,
+                            getString(R.string.checkout_shipping_error) + " (HTTP " + response.code() + ")");
+                    showShippingErrorState(msg);
+                    return;
+                }
+
+                try {
+                    Map<String, Object> parsed = ApiUtils.readJson(response.body());
+                    Map<String, Object> data = (parsed != null && parsed.get("data") instanceof Map)
+                            ? (Map<String, Object>) parsed.get("data")
+                            : null;
+                    if (data == null) {
+                        showShippingErrorState(getString(R.string.checkout_shipping_error));
+                        return;
+                    }
+
+                    long serverSubtotal = ApiUtils.getLong(data, "subtotal");
+                    if (serverSubtotal > 0L) {
+                        cartSubtotal = serverSubtotal;
+                    }
+                    totalWeightGram = ApiUtils.getInt(data, "total_weight_gram");
+
+                    List<ShippingOption> loadedOptions = new ArrayList<>();
+                    Object rawOpts = data.get("options");
+                    if (rawOpts instanceof List) {
+                        for (Object obj : (List<?>) rawOpts) {
+                            if (obj instanceof Map) {
+                                ShippingOption opt = ShippingOption.fromMap((Map<String, Object>) obj);
+                                if (opt != null) {
+                                    loadedOptions.add(opt);
+                                }
+                            }
+                        }
+                    }
+
+                    if (loadedOptions.isEmpty()) {
+                        showShippingErrorState("Tidak ada opsi pengiriman yang tersedia saat ini.");
+                        return;
+                    }
+
+                    shippingOptions.clear();
+                    shippingOptions.addAll(loadedOptions);
+
+                    // Pilih otomatis opsi termurah
+                    ShippingOption cheapest = shippingOptions.get(0);
+                    for (int i = 1; i < shippingOptions.size(); i++) {
+                        if (shippingOptions.get(i).getCost() < cheapest.getCost()) {
+                            cheapest = shippingOptions.get(i);
+                        }
+                    }
+                    selectedShippingOption = cheapest;
+                    isShippingLoaded = true;
+
+                    if (tvCheckoutTotalWeight != null && totalWeightGram > 0) {
+                        tvCheckoutTotalWeight.setText(getString(
+                                R.string.checkout_shipping_weight,
+                                OrderStatusHelper.formatWeight(totalWeightGram)));
+                        tvCheckoutTotalWeight.setVisibility(View.VISIBLE);
+                    }
+
+                    renderShippingOptions();
+                    updatePriceSummaryUi();
+                    updateSubmitButtonState();
+                } catch (Exception e) {
+                    if (BuildConfig.DEBUG) {
+                        Log.e(TAG, "Parsing opsi pengiriman gagal: " + e.getMessage());
+                    }
+                    showShippingErrorState(getString(R.string.checkout_shipping_error));
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (layoutShippingLoading != null) layoutShippingLoading.setVisibility(View.GONE);
+                showShippingErrorState(getString(R.string.error_network));
+            }
+        });
+    }
+
+    private void showShippingErrorState(String message) {
+        isShippingLoaded = false;
+        selectedShippingOption = null;
+        if (layoutShippingOptions != null) layoutShippingOptions.removeAllViews();
+        if (tvShippingError != null) tvShippingError.setText(message);
+        if (layoutShippingError != null) layoutShippingError.setVisibility(View.VISIBLE);
+        updatePriceSummaryUi();
+        updateSubmitButtonState();
+    }
+
+    private void renderShippingOptions() {
+        if (layoutShippingOptions == null) return;
+        layoutShippingOptions.removeAllViews();
+        LayoutInflater inflater = LayoutInflater.from(this);
+
+        int colorSelectedStroke = ContextCompat.getColor(this, R.color.primary_navy);
+        int colorDefaultStroke = ContextCompat.getColor(this, R.color.border_default);
+        int colorSelectedBg = ContextCompat.getColor(this, R.color.light_blue);
+        int colorDefaultBg = ContextCompat.getColor(this, R.color.surface_white);
+        int strokeSelectedPx = Math.round(getResources().getDisplayMetrics().density * 2f);
+        int strokeDefaultPx = getResources().getDimensionPixelSize(R.dimen.stroke_thin);
+
+        for (ShippingOption option : shippingOptions) {
+            View itemView = inflater.inflate(R.layout.item_shipping_option, layoutShippingOptions, false);
+            MaterialCardView card = itemView.findViewById(R.id.cardShippingOption);
+            MaterialRadioButton rb = itemView.findViewById(R.id.rbShippingOption);
+            TextView tvName = itemView.findViewById(R.id.tvShippingOptionName);
+            TextView tvEstimate = itemView.findViewById(R.id.tvShippingOptionEstimate);
+            TextView tvCost = itemView.findViewById(R.id.tvShippingOptionCost);
+
+            boolean isSelected = selectedShippingOption != null
+                    && selectedShippingOption.getCode().equals(option.getCode());
+
+            tvName.setText(option.getName());
+            tvEstimate.setText(getString(R.string.checkout_shipping_estimate, option.getEstimateDays()));
+            tvCost.setText(ApiUtils.formatRupiah(option.getCost()));
+            rb.setChecked(isSelected);
+
+            card.setStrokeColor(isSelected ? colorSelectedStroke : colorDefaultStroke);
+            card.setStrokeWidth(isSelected ? strokeSelectedPx : strokeDefaultPx);
+            card.setCardBackgroundColor(isSelected ? colorSelectedBg : colorDefaultBg);
+
+            card.setOnClickListener(v -> {
+                if (selectedShippingOption == null || !selectedShippingOption.getCode().equals(option.getCode())) {
+                    selectedShippingOption = option;
+                    renderShippingOptions();
+                    updatePriceSummaryUi();
+                    updateSubmitButtonState();
+                }
+            });
+
+            layoutShippingOptions.addView(itemView);
+        }
+    }
+
+    private void updatePriceSummaryUi() {
+        long shippingCost = selectedShippingOption != null ? selectedShippingOption.getCost() : 0L;
+        long totalPay = cartSubtotal + shippingCost;
+
+        if (tvCheckoutSubtotal != null) {
+            tvCheckoutSubtotal.setText(ApiUtils.formatRupiah(cartSubtotal));
+        }
+        if (tvCheckoutShippingCost != null) {
+            tvCheckoutShippingCost.setText(selectedShippingOption != null
+                    ? ApiUtils.formatRupiah(shippingCost)
+                    : "-");
+        }
+        if (tvCheckoutSummaryTotal != null) {
+            tvCheckoutSummaryTotal.setText(ApiUtils.formatRupiah(totalPay));
+        }
         if (tvCheckoutTotalPrice != null) {
-            tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(totalPrice));
+            tvCheckoutTotalPrice.setText(ApiUtils.formatRupiah(totalPay));
         }
     }
 
@@ -383,13 +618,18 @@ public class CheckoutActivity extends AppCompatActivity {
             return;
         }
 
+        if (selectedShippingOption == null || !isShippingLoaded) {
+            showInfoSnackbar(getString(R.string.checkout_err_courier));
+            return;
+        }
+
         String paymentMethod = resolveSelectedPaymentMethod();
         if (paymentMethod == null) {
             showInfoSnackbar(getString(R.string.checkout_err_payment));
             return;
         }
 
-        submitOrder(name, phone, address, paymentMethod);
+        submitOrder(name, phone, address, paymentMethod, selectedShippingOption.getCode());
     }
 
     @Nullable
@@ -402,7 +642,7 @@ public class CheckoutActivity extends AppCompatActivity {
         return null;
     }
 
-    private void submitOrder(String name, String phone, String address, String paymentMethod) {
+    private void submitOrder(String name, String phone, String address, String paymentMethod, String courierCode) {
         if (isFinishing() || isDestroyed() || apiService == null) return;
         isSubmitting = true;
         updateSubmitButtonState();
@@ -412,6 +652,7 @@ public class CheckoutActivity extends AppCompatActivity {
         body.put("recipient_phone", phone);
         body.put("shipping_address", address);
         body.put("payment_method", paymentMethod);
+        body.put("courier_code", courierCode);
 
         if (createOrderCall != null) {
             createOrderCall.cancel();
@@ -469,7 +710,7 @@ public class CheckoutActivity extends AppCompatActivity {
                 isSubmitting = false;
                 updateSubmitButtonState();
                 showRetrySnackbar("Koneksi gagal, pesanan belum dibuat",
-                        () -> submitOrder(name, phone, address, paymentMethod));
+                        () -> submitOrder(name, phone, address, paymentMethod, courierCode));
             }
         });
     }
@@ -479,6 +720,10 @@ public class CheckoutActivity extends AppCompatActivity {
         if (loadCartCall != null) {
             loadCartCall.cancel();
             loadCartCall = null;
+        }
+        if (loadShippingCall != null) {
+            loadShippingCall.cancel();
+            loadShippingCall = null;
         }
         if (createOrderCall != null) {
             createOrderCall.cancel();

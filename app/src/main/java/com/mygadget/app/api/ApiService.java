@@ -79,12 +79,12 @@ public interface ApiService {
 
     // ================= ADMIN: CRUD PRODUK =================
 
-    /** Tambah produk baru (admin). Body: name, category, brand, price, stock, image_url, description, specifications. */
+    /** Tambah produk baru (admin). Body: name, category, brand, price, stock, weight_gram, image_url, description, specifications. */
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @POST("api/products")
     Call<ResponseBody> createProduct(@Body Map<String, Object> body);
 
-    /** Edit produk (admin). Endpoint membaca id dari path. */
+    /** Edit produk (admin). Body mendukung weight_gram. Endpoint membaca id dari path. */
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @PUT("api/products/{id}")
     Call<ResponseBody> updateProduct(@Path("id") int id, @Body Map<String, Object> body);
@@ -136,9 +136,13 @@ public interface ApiService {
     @DELETE("api/cart/{id}")
     Call<ResponseBody> deleteCartItem(@Path("id") int cartItemId);
 
-    // ================= CHECKOUT & PESANAN =================
+    // ================= PENGIRIMAN & CHECKOUT & PESANAN =================
 
-    /** Checkout keranjang menjadi pesanan baru. Body: recipient_name, recipient_phone, shipping_address, payment_method. */
+    /** Ambil daftar kurir & ongkos kirim simulasi berdasarkan isi keranjang user saat ini. */
+    @GET("api/shipping/options")
+    Call<ResponseBody> getShippingOptions();
+
+    /** Checkout keranjang menjadi pesanan baru. Body: recipient_name, recipient_phone, shipping_address, payment_method, courier_code. */
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @POST("api/orders")
     Call<ResponseBody> createOrder(@Body Map<String, Object> body);
@@ -184,7 +188,7 @@ public interface ApiService {
                                       @Query("limit") int limit,
                                       @Query("status") String status);
 
-    /** Majukan status pesanan satu langkah (admin: dibayar -> dikirim -> selesai). Body: {"status": "..."}. */
+    /** Majukan status pesanan satu langkah (admin: dibayar -> dikirim -> selesai). Body: {"status": "...", "tracking_number": "..." (wajib saat dikirim)}. */
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @PUT("api/admin/orders/{id}/status")
     Call<ResponseBody> updateAdminOrderStatus(@Path("id") int orderId, @Body Map<String, Object> body);

@@ -1,5 +1,8 @@
 package com.mygadget.app;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -67,6 +70,14 @@ public class OrderDetailActivity extends AppCompatActivity {
     private View groupWaitingActions;
     private View cardOrderTimeline;
     private LinearLayout containerOrderTimeline;
+    private View cardCourierShipping;
+    private TextView tvCourierName;
+    private TextView tvTotalWeight;
+    private TextView tvShippingFeeCard;
+    private View rowShippedAt;
+    private TextView tvShippedAt;
+    private TextView tvTrackingNumber;
+    private MaterialButton btnCopyTrackingNumber;
 
     private TextView tvOrderCode;
     private TextView tvOrderStatus;
@@ -79,6 +90,8 @@ public class OrderDetailActivity extends AppCompatActivity {
     private TextView tvRecipientPhone;
     private TextView tvShippingAddress;
     private TextView tvTotalItems;
+    private TextView tvSubtotal;
+    private TextView tvShippingCost;
     private TextView tvGrandTotal;
 
     private MaterialButton btnPayMidtrans;
@@ -100,6 +113,7 @@ public class OrderDetailActivity extends AppCompatActivity {
     private int orderId = 0;
     private String currentStatus = "";
     private String currentPaidVia = "";
+    private String currentTrackingNumber = "";
     private boolean midtransPending = false;
     private boolean hasLoadedContent = false;
     private boolean isActionRunning = false;
@@ -126,6 +140,14 @@ public class OrderDetailActivity extends AppCompatActivity {
         groupWaitingActions = findViewById(R.id.groupOrderWaitingActions);
         cardOrderTimeline = findViewById(R.id.cardOrderTimeline);
         containerOrderTimeline = findViewById(R.id.containerOrderTimeline);
+        cardCourierShipping = findViewById(R.id.cardDetailCourierShipping);
+        tvCourierName = findViewById(R.id.tvDetailCourierName);
+        tvTotalWeight = findViewById(R.id.tvDetailTotalWeight);
+        tvShippingFeeCard = findViewById(R.id.tvDetailShippingFeeCard);
+        rowShippedAt = findViewById(R.id.rowDetailShippedAt);
+        tvShippedAt = findViewById(R.id.tvDetailShippedAt);
+        tvTrackingNumber = findViewById(R.id.tvDetailTrackingNumber);
+        btnCopyTrackingNumber = findViewById(R.id.btnCopyTrackingNumber);
 
         InsetsHelper.applyBottomNavBarInset(layoutActions);
         InsetsHelper.applyBottomNavBarInset(findViewById(R.id.scrollOrderDetail));
@@ -141,6 +163,8 @@ public class OrderDetailActivity extends AppCompatActivity {
         tvRecipientPhone = findViewById(R.id.tvDetailRecipientPhone);
         tvShippingAddress = findViewById(R.id.tvDetailShippingAddress);
         tvTotalItems = findViewById(R.id.tvDetailTotalItems);
+        tvSubtotal = findViewById(R.id.tvDetailSubtotal);
+        tvShippingCost = findViewById(R.id.tvDetailShippingCost);
         tvGrandTotal = findViewById(R.id.tvDetailGrandTotal);
 
         btnPayMidtrans = findViewById(R.id.btnPayMidtrans);
@@ -197,6 +221,9 @@ public class OrderDetailActivity extends AppCompatActivity {
         btnCompleteOrder.setOnClickListener(v -> {
             if (!isBusy()) showCompleteConfirmDialog();
         });
+        if (btnCopyTrackingNumber != null) {
+            btnCopyTrackingNumber.setOnClickListener(v -> copyTrackingNumber());
+        }
 
         loadOrderDetail(true);
     }
@@ -273,6 +300,13 @@ public class OrderDetailActivity extends AppCompatActivity {
         String shippingAddress = ApiUtils.getString(order, "shipping_address", "-");
         int totalItems = ApiUtils.getInt(order, "total_items");
         long totalPrice = ApiUtils.getLong(order, "total_price");
+        long subtotal = order.containsKey("subtotal") ? ApiUtils.getLong(order, "subtotal") : totalPrice;
+        long shippingCost = ApiUtils.getLong(order, "shipping_cost");
+        String courierName = ApiUtils.getString(order, "shipping_courier_name", "").trim();
+        int totalWeightGram = ApiUtils.getInt(order, "total_weight_gram");
+        String trackingNumber = ApiUtils.getString(order, "tracking_number", "").trim();
+        String shippedAt = ApiUtils.getString(order, "shipped_at", "").trim();
+        currentTrackingNumber = trackingNumber;
 
         tvOrderCode.setText(orderCode);
         OrderStatusHelper.applyStatusBadge(tvOrderStatus, currentStatus);
@@ -286,10 +320,47 @@ public class OrderDetailActivity extends AppCompatActivity {
             rowPaidAt.setVisibility(View.GONE);
         }
 
+        // Kartu Pengiriman: disembunyikan untuk pesanan lama tanpa kurir
+        if (cardCourierShipping != null) {
+            if (!courierName.isEmpty()) {
+                cardCourierShipping.setVisibility(View.VISIBLE);
+                tvCourierName.setText(courierName);
+                tvTotalWeight.setText(OrderStatusHelper.formatWeight(totalWeightGram));
+                tvShippingFeeCard.setText(ApiUtils.formatRupiah(shippingCost));
+
+                if (!shippedAt.isEmpty()) {
+                    rowShippedAt.setVisibility(View.VISIBLE);
+                    tvShippedAt.setText(OrderStatusHelper.formatOrderDate(shippedAt));
+                } else {
+                    rowShippedAt.setVisibility(View.GONE);
+                }
+
+                if (!trackingNumber.isEmpty()) {
+                    tvTrackingNumber.setText(trackingNumber);
+                    tvTrackingNumber.setTextColor(ContextCompat.getColor(this, R.color.primary_navy));
+                    tvTrackingNumber.setTypeface(null, Typeface.BOLD);
+                    btnCopyTrackingNumber.setVisibility(View.VISIBLE);
+                } else {
+                    tvTrackingNumber.setText(R.string.order_detail_tracking_empty);
+                    tvTrackingNumber.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                    tvTrackingNumber.setTypeface(null, Typeface.NORMAL);
+                    btnCopyTrackingNumber.setVisibility(View.GONE);
+                }
+            } else {
+                cardCourierShipping.setVisibility(View.GONE);
+            }
+        }
+
         tvRecipientName.setText(recipientName);
         tvRecipientPhone.setText(recipientPhone);
         tvShippingAddress.setText(shippingAddress);
         tvTotalItems.setText(getString(R.string.orders_item_count, Math.max(totalItems, 0)));
+        if (tvSubtotal != null) {
+            tvSubtotal.setText(ApiUtils.formatRupiah(subtotal));
+        }
+        if (tvShippingCost != null) {
+            tvShippingCost.setText(ApiUtils.formatRupiah(shippingCost));
+        }
         tvGrandTotal.setText(ApiUtils.formatRupiah(totalPrice));
 
         orderItems.clear();
@@ -306,6 +377,16 @@ public class OrderDetailActivity extends AppCompatActivity {
 
         renderStatusTimeline(order.get("status_history"));
         updateActionVisibility();
+    }
+
+    private void copyTrackingNumber() {
+        if (currentTrackingNumber.isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            ClipData clip = ClipData.newPlainText(getString(R.string.order_detail_tracking_label), currentTrackingNumber);
+            clipboard.setPrimaryClip(clip);
+            showInfoSnackbar(getString(R.string.order_tracking_copied));
+        }
     }
 
     /** Merender daftar vertikal timeline Lacak Pesanan (lama di atas, terbaru/saat ini di bawah). */

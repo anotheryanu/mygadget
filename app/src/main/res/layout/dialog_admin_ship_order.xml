@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/space_xl"
+    android:paddingTop="@dimen/space_md"
+    android:paddingBottom="@dimen/space_xs">
+
+    <TextView
+        android:id="@+id/tvDialogShipCourier"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/space_md"
+        android:background="@drawable/bg_badge_blue"
+        android:fontFamily="sans-serif-medium"
+        android:paddingHorizontal="@dimen/space_md"
+        android:paddingVertical="@dimen/space_sm"
+        android:textColor="@color/primary_navy"
+        android:textSize="@dimen/text_caption"
+        android:textStyle="bold" />
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilDialogTrackingNumber"
+        style="@style/Widget.MyGadget.TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/admin_ship_dialog_tracking_hint"
+        app:boxBackgroundColor="@color/bg_app"
+        app:helperText="@string/admin_ship_dialog_tracking_helper">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etDialogTrackingNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:imeOptions="actionDone"
+            android:inputType="textCapCharacters|textVisiblePassword"
+            android:maxLength="30"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_subtitle" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+</LinearLayout>

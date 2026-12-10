@@ -86,6 +86,18 @@
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tvAdminOrderTracking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/primary_navy"
+            android:textSize="@dimen/text_caption"
+            android:visibility="gone" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="@dimen/stroke_thin"

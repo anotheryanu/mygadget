@@ -273,4 +273,38 @@
     <string name="stats_low_stock_badge">Sisa %1$d</string>
     <string name="stats_low_stock_out">Habis (0)</string>
     <string name="stats_load_error">Gagal memuat statistik penjualan</string>
+
+    <!-- Revisi 2: Ongkos Kirim & Nomor Resi -->
+    <string name="checkout_shipping_title">Pengiriman</string>
+    <string name="checkout_shipping_weight">Berat: %1$s</string>
+    <string name="checkout_shipping_loading">Memuat opsi pengiriman…</string>
+    <string name="checkout_shipping_error">Gagal memuat opsi pengiriman</string>
+    <string name="checkout_shipping_estimate">Estimasi %1$s</string>
+    <string name="checkout_err_courier">Pilih kurir pengiriman terlebih dahulu</string>
+    <string name="checkout_subtotal_label">Subtotal</string>
+    <string name="checkout_shipping_cost_label">Ongkos Kirim</string>
+    <string name="checkout_total_pay_label">Total Bayar</string>
+
+    <string name="order_detail_address_title">Alamat Pengiriman</string>
+    <string name="order_detail_courier_card_title">Pengiriman</string>
+    <string name="order_detail_courier_label">Kurir</string>
+    <string name="order_detail_weight_label">Total Berat</string>
+    <string name="order_detail_tracking_label">Nomor Resi</string>
+    <string name="order_detail_tracking_empty">Belum ada nomor resi</string>
+    <string name="order_detail_shipped_at_label">Waktu Dikirim</string>
+    <string name="order_detail_subtotal_label">Subtotal</string>
+    <string name="order_action_copy">Salin</string>
+    <string name="order_tracking_copied">Nomor resi disalin</string>
+
+    <string name="admin_order_tracking_row">Resi: %1$s</string>
+    <string name="admin_ship_dialog_title">Kirim Pesanan</string>
+    <string name="admin_ship_dialog_courier">Kurir pilihan pelanggan: %1$s</string>
+    <string name="admin_ship_dialog_tracking_hint">Nomor Resi</string>
+    <string name="admin_ship_dialog_tracking_helper">8–30 karakter: huruf, angka, atau tanda minus (-)</string>
+    <string name="admin_ship_dialog_tracking_error">Nomor resi harus 8–30 karakter (huruf, angka, atau -)</string>
+    <string name="admin_ship_dialog_submit">Kirim</string>
+
+    <string name="product_weight_hint">Berat (gram)</string>
+    <string name="product_weight_helper">1–100.000 gram (default 500)</string>
+    <string name="product_weight_spec_label">Berat</string>
 </resources>

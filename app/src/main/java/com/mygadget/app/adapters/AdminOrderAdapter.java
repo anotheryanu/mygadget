@@ -50,6 +50,7 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Vi
         String status = ApiUtils.getString(order, "status", "");
         String customerName = ApiUtils.getString(order, "customer_name", "-");
         String createdAt = ApiUtils.getString(order, "created_at", "");
+        String trackingNumber = ApiUtils.getString(order, "tracking_number", "").trim();
         long totalPrice = ApiUtils.getLong(order, "total_price");
 
         int totalItems = ApiUtils.getInt(order, "total_items");
@@ -62,6 +63,12 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Vi
         holder.tvCustomer.setText(customerName);
         holder.tvDate.setText(OrderStatusHelper.formatOrderDate(createdAt));
         holder.tvItemCount.setText(context.getString(R.string.orders_item_count, Math.max(totalItems, 0)));
+        if (!trackingNumber.isEmpty()) {
+            holder.tvTracking.setText(context.getString(R.string.admin_order_tracking_row, trackingNumber));
+            holder.tvTracking.setVisibility(View.VISIBLE);
+        } else {
+            holder.tvTracking.setVisibility(View.GONE);
+        }
         holder.tvTotal.setText(ApiUtils.formatRupiah(totalPrice));
 
         holder.itemView.setOnClickListener(v -> {
@@ -93,6 +100,7 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Vi
         final TextView tvCustomer;
         final TextView tvDate;
         final TextView tvItemCount;
+        final TextView tvTracking;
         final TextView tvTotal;
 
         public ViewHolder(@NonNull View itemView) {
@@ -102,6 +110,7 @@ public class AdminOrderAdapter extends RecyclerView.Adapter<AdminOrderAdapter.Vi
             tvCustomer = itemView.findViewById(R.id.tvAdminOrderCustomer);
             tvDate = itemView.findViewById(R.id.tvAdminOrderDate);
             tvItemCount = itemView.findViewById(R.id.tvAdminOrderItemCount);
+            tvTracking = itemView.findViewById(R.id.tvAdminOrderTracking);
             tvTotal = itemView.findViewById(R.id.tvAdminOrderTotal);
         }
     }

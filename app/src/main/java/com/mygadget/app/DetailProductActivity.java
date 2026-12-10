@@ -29,6 +29,7 @@ import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
 import com.mygadget.app.utils.ApiUtils;
 import com.mygadget.app.utils.InsetsHelper;
+import com.mygadget.app.utils.OrderStatusHelper;
 import com.mygadget.app.utils.TokenManager;
 
 import java.util.HashMap;
@@ -576,6 +577,7 @@ public class DetailProductActivity extends AppCompatActivity {
 
                             long price = ApiUtils.getLong(data, "price");
                             int stock = ApiUtils.getInt(data, "stock");
+                            int weightGram = ApiUtils.getInt(data, "weight_gram");
                             productStock = stock;
                             isProductLoaded = true;
                             updateAddToCartButtonUi();
@@ -597,7 +599,7 @@ public class DetailProductActivity extends AppCompatActivity {
 
                             tvPrice.setText(ApiUtils.formatRupiah(price));
 
-                            bindSpecifications(data.get("specifications"));
+                            bindSpecifications(data.get("specifications"), weightGram);
 
                             if (!imageUrl.isEmpty() && !isFinishing() && !isDestroyed()) {
                                 Glide.with(DetailProductActivity.this)
@@ -638,34 +640,55 @@ public class DetailProductActivity extends AppCompatActivity {
         if (layoutDetailError != null) layoutDetailError.setVisibility(View.VISIBLE);
     }
 
-    private void bindSpecifications(Object specsObj) {
+    private void bindSpecifications(Object specsObj, int weightGram) {
         if (layoutSpecs != null) {
             layoutSpecs.removeAllViews();
         }
-        if (specsObj instanceof Map && !((Map<?, ?>) specsObj).isEmpty() && layoutSpecs != null) {
-            Map<?, ?> specs = (Map<?, ?>) specsObj;
+        if (layoutSpecs != null) {
             LayoutInflater inflater = LayoutInflater.from(this);
             int rowCount = 0;
-            for (Map.Entry<?, ?> entry : specs.entrySet()) {
-                if (entry.getKey() == null) continue;
-                String key = entry.getKey().toString().trim();
-                if (key.isEmpty()) continue;
-                Object valObj = entry.getValue();
-                String val = valObj != null && !valObj.toString().trim().isEmpty()
-                        ? valObj.toString().trim()
-                        : "-";
+            boolean hasWeightSpec = false;
 
+            if (specsObj instanceof Map && !((Map<?, ?>) specsObj).isEmpty()) {
+                Map<?, ?> specs = (Map<?, ?>) specsObj;
+                for (Map.Entry<?, ?> entry : specs.entrySet()) {
+                    if (entry.getKey() == null) continue;
+                    String key = entry.getKey().toString().trim();
+                    if (key.isEmpty()) continue;
+                    if ("berat".equalsIgnoreCase(key)) {
+                        hasWeightSpec = true;
+                    }
+                    Object valObj = entry.getValue();
+                    String val = valObj != null && !valObj.toString().trim().isEmpty()
+                            ? valObj.toString().trim()
+                            : "-";
+
+                    View row = inflater.inflate(R.layout.item_spec_row, layoutSpecs, false);
+                    ImageView icon = row.findViewById(R.id.imgSpecIcon);
+                    TextView tvKey = row.findViewById(R.id.tvSpecKey);
+                    TextView tvVal = row.findViewById(R.id.tvSpecValue);
+
+                    icon.setImageResource(resolveSpecIcon(key));
+                    tvKey.setText(key);
+                    tvVal.setText(val);
+                    layoutSpecs.addView(row);
+                    rowCount++;
+                }
+            }
+
+            if (weightGram > 0 && !hasWeightSpec) {
                 View row = inflater.inflate(R.layout.item_spec_row, layoutSpecs, false);
                 ImageView icon = row.findViewById(R.id.imgSpecIcon);
                 TextView tvKey = row.findViewById(R.id.tvSpecKey);
                 TextView tvVal = row.findViewById(R.id.tvSpecValue);
 
-                icon.setImageResource(resolveSpecIcon(key));
-                tvKey.setText(key);
-                tvVal.setText(val);
+                icon.setImageResource(R.drawable.ic_spec_info);
+                tvKey.setText(R.string.product_weight_spec_label);
+                tvVal.setText(OrderStatusHelper.formatWeight(weightGram));
                 layoutSpecs.addView(row);
                 rowCount++;
             }
+
             if (rowCount > 0) {
                 layoutSpecs.setVisibility(View.VISIBLE);
                 tvSpecs.setVisibility(View.GONE);
