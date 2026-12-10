@@ -1,6 +1,6 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (36 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (42 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
@@ -18,7 +18,7 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
    - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
    - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`).
 5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
@@ -36,17 +36,19 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 36 endpoint REST API
+├── index.php                     # Router utama 42 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
 │   ├── admin/orders/             # index.php, update_status.php
+│   ├── admin/refunds/            # index.php, update.php (daftar & proses refund admin)
 │   ├── admin/stats/              # index.php (hanya baca, statistik penjualan)
 │   ├── auth/                     # login.php, register.php
 │   ├── cart/                     # index.php, store.php, update.php, delete.php
 │   ├── favorites/                # index.php, store.php, delete.php
-│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php, complete.php
+│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php, complete.php, refund_store.php
 │   ├── products/                 # index.php, show.php, store.php, update.php, delete.php, upload.php
 │   ├── profile/                  # show.php, update.php
+│   ├── refunds/                  # evidence.php, index.php, show.php
 │   ├── reviews/                  # index.php, store.php, update.php, delete.php
 │   ├── shipping/                 # options.php (hitung kurir & ongkir simulasi)
 │   └── users/                    # index.php, update_role.php, delete.php
@@ -58,7 +60,8 @@ backend/
 │   ├── jwt.example.php           # Template helper JWT HS256 (tanpa secret)
 │   ├── midtrans.example.php      # Template konfigurasi Midtrans Sandbox (tanpa Server Key)
 │   ├── midtrans_helper.php       # Helper cURL Midtrans Snap & Status API
-│   ├── orders.php                # Helper bersama format & detail pesanan
+│   ├── orders.php                # Helper bersama format & detail pesanan (+ refund_info)
+│   ├── refunds.php               # Helper refund per produk, validasi bukti & batas 7 hari
 │   ├── response.php              # Helper format respons JSON standar
 │   ├── reviews.php               # Helper ulasan, validasi rating, & agregasi statistik
 │   └── shipping.php              # Helper kurir aktif, rumus ongkir, validasi berat & resi
@@ -73,12 +76,14 @@ backend/
     ├── 005_reviews_up.sql
     ├── 005_reviews_down.sql
     ├── 006_ongkir_resi_up.sql
-    └── 006_ongkir_resi_down.sql
+    ├── 006_ongkir_resi_down.sql
+    ├── 007_refund_up.sql
+    └── 007_refund_down.sql
 ```
 
 ---
 
-## 3. Daftar 36 Endpoint REST API
+## 3. Daftar 42 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -118,3 +123,9 @@ backend/
 | 34 | `DELETE` | `/api/reviews/{id}` | `api/reviews/delete.php` | Pemilik ulasan atau Admin (JWT) |
 | 35 | `GET` | `/api/admin/stats` | `api/admin/stats/index.php` | Admin (JWT, hanya baca; query `days=7\|30`) |
 | 36 | `GET` | `/api/shipping/options` | `api/shipping/options.php` | User/Admin (JWT, hitung kurir aktif & ongkir simulasi dari isi keranjang) |
+| 37 | `POST` | `/api/refunds/evidence` | `api/refunds/evidence.php` | User/Admin (JWT, unggah foto bukti JPG/PNG/WebP maks. 2 MB ke `uploads/refunds/`) |
+| 38 | `POST` | `/api/orders/{id}/refunds` | `api/orders/refund_store.php` | Pemilik (JWT, ajukan refund per produk pada pesanan `selesai` ≤ 7 hari) |
+| 39 | `GET` | `/api/refunds` | `api/refunds/index.php` | User/Admin (JWT, daftar refund milik sendiri + pagination & filter `status`) |
+| 40 | `GET` | `/api/refunds/{id}` | `api/refunds/show.php` | Pemilik / Admin (JWT, detail refund + `items[]` + `evidence_url` absolut) |
+| 41 | `GET` | `/api/admin/refunds` | `api/admin/refunds/index.php` | Admin (JWT, semua refund + filter `status`, `search`, pagination) |
+| 42 | `PUT` | `/api/admin/refunds/{id}` | `api/admin/refunds/update.php` | Admin (JWT, `action: setuju\|tolak`, wajib `admin_note` ≥ 5 karakter saat `tolak`) |

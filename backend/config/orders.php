@@ -2,6 +2,7 @@
 // config/orders.php - Helper bersama untuk endpoint pesanan
 
 require_once __DIR__ . '/app.php';
+require_once __DIR__ . '/refunds.php';
 
 if (!defined('MG_ORDER_STATUSES')) {
     define('MG_ORDER_STATUSES', [
@@ -98,7 +99,7 @@ if (!function_exists('mg_fetch_order_detail')) {
             'SELECT id, order_code, status, payment_method, paid_via, midtrans_order_id,
                     total_price, subtotal, shipping_cost, shipping_courier_code,
                     shipping_courier_name, total_weight_gram, tracking_number, shipped_at,
-                    recipient_name, recipient_phone, shipping_address, paid_at, created_at
+                    recipient_name, recipient_phone, shipping_address, paid_at, created_at, updated_at
              FROM orders
              WHERE id = ?
              LIMIT 1'
@@ -122,12 +123,27 @@ if (!function_exists('mg_fetch_order_detail')) {
         $stmt->execute();
         $result = $stmt->get_result();
 
-        $items      = [];
-        $totalItems = 0;
+        $refundSummary = mg_get_order_refund_summary($conn, $orderId);
+        $refundByItem  = $refundSummary['by_item'];
+        $refundWindow  = mg_get_order_refund_window($conn, $order);
+
+        $items              = [];
+        $totalItems         = 0;
+        $totalRefundableQty = 0;
         while ($row = $result->fetch_assoc()) {
-            $formatted   = mg_format_order_item($row);
-            $items[]     = $formatted;
-            $totalItems += $formatted['quantity'];
+            $formatted     = mg_format_order_item($row);
+            $oiId          = $formatted['id'];
+            $refundedQty   = (int)($refundByItem[$oiId]['refunded_qty'] ?? 0);
+            $pendingQty    = (int)($refundByItem[$oiId]['pending_qty'] ?? 0);
+            $refundableQty = max(0, $formatted['quantity'] - $refundedQty - $pendingQty);
+
+            $formatted['refunded_qty']   = $refundedQty;
+            $formatted['pending_qty']    = $pendingQty;
+            $formatted['refundable_qty'] = $refundableQty;
+
+            $items[]             = $formatted;
+            $totalItems         += $formatted['quantity'];
+            $totalRefundableQty += $refundableQty;
         }
         $stmt->close();
 
@@ -176,6 +192,15 @@ if (!function_exists('mg_fetch_order_detail')) {
             'created_at'            => $order['created_at'],
             'items'                 => $items,
             'status_history'        => $statusHistory,
+            'refund_info'           => [
+                'refundable'     => ($order['status'] === 'selesai'
+                                     && $refundWindow['within_window']
+                                     && !$refundSummary['has_pending']
+                                     && $totalRefundableQty > 0),
+                'deadline'       => $refundWindow['deadline'],
+                'has_pending'    => $refundSummary['has_pending'],
+                'total_refunded' => $refundSummary['total_refunded'],
+            ],
         ];
     }
 }

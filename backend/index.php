@@ -36,6 +36,8 @@ $routes = [
         'api/orders/{id}/midtrans'     => 'api/orders/midtrans.php',
         'api/orders/{id}/payment-sync' => 'api/orders/payment_sync.php',
         'api/orders/{id}/complete'     => 'api/orders/complete.php',
+        'api/orders/{id}/refunds'      => 'api/orders/refund_store.php',
+        'api/refunds/evidence'         => 'api/refunds/evidence.php',
     ],
     'GET' => [
         'api/products'         => 'api/products/index.php',
@@ -43,7 +45,9 @@ $routes = [
         'api/cart'             => 'api/cart/index.php',
         'api/shipping/options' => 'api/shipping/options.php',
         'api/orders'           => 'api/orders/index.php',
+        'api/refunds'          => 'api/refunds/index.php',
         'api/admin/orders'     => 'api/admin/orders/index.php',
+        'api/admin/refunds'    => 'api/admin/refunds/index.php',
         'api/admin/stats'      => 'api/admin/stats/index.php',
         'api/profile'          => 'api/profile/show.php',
         'api/users'            => 'api/users/index.php',
@@ -55,6 +59,7 @@ $routes = [
         'api/cart/{id}'                => 'api/cart/update.php',
         'api/users/{id}/role'          => 'api/users/update_role.php',
         'api/admin/orders/{id}/status' => 'api/admin/orders/update_status.php',
+        'api/admin/refunds/{id}'       => 'api/admin/refunds/update.php',
     ],
     'DELETE' => [
         'api/products/{id}'  => 'api/products/delete.php',
@@ -69,6 +74,7 @@ $routes = [
 $routes['GET']['api/products/{id}']         = 'api/products/show.php';
 $routes['GET']['api/products/{id}/reviews'] = 'api/reviews/index.php';
 $routes['GET']['api/orders/{id}']           = 'api/orders/show.php';
+$routes['GET']['api/refunds/{id}']          = 'api/refunds/show.php';
 
 $matched = false;
 

@@ -168,6 +168,16 @@ try {
     }
     $lowStmt->close();
 
+    // 7. Total dana refund yang sudah disetujui (field baru, tidak mengubah revenue)
+    $refStmt = $conn->prepare(
+        "SELECT COALESCE(SUM(total_refund), 0) AS total_refunded
+         FROM refunds
+         WHERE status = 'disetujui'"
+    );
+    $refStmt->execute();
+    $totalRefunded = (int)$refStmt->get_result()->fetch_assoc()['total_refunded'];
+    $refStmt->close();
+
     sendResponse(true, 'Statistik penjualan berhasil diambil', [
         'days'         => $days,
         'totals'       => [
@@ -177,6 +187,7 @@ try {
             'items_sold'       => $itemsSold,
             'users_total'      => $usersTotal,
             'products_total'   => $productsTotal,
+            'total_refunded'   => $totalRefunded,
         ],
         'daily'        => $daily,
         'top_products' => $topProducts,
