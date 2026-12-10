@@ -93,6 +93,11 @@ public class OrderDetailActivity extends AppCompatActivity {
     private TextView tvSubtotal;
     private TextView tvShippingCost;
     private TextView tvGrandTotal;
+    private View cardOrderRefund;
+    private TextView tvOrderRefundTotalRefunded;
+    private TextView tvOrderRefundInfo;
+    private MaterialButton btnOrderRequestRefund;
+    private MaterialButton btnOrderViewRefunds;
 
     private MaterialButton btnPayMidtrans;
     private MaterialButton btnPayOrder;
@@ -101,6 +106,7 @@ public class OrderDetailActivity extends AppCompatActivity {
     private MaterialButton btnCompleteOrder;
     private Snackbar activeSnackbar;
     private ActivityResultLauncher<Intent> paymentLauncher;
+    private ActivityResultLauncher<Intent> refundLauncher;
 
     private OrderItemAdapter itemAdapter;
     private final List<Map<String, Object>> orderItems = new ArrayList<>();
@@ -166,6 +172,11 @@ public class OrderDetailActivity extends AppCompatActivity {
         tvSubtotal = findViewById(R.id.tvDetailSubtotal);
         tvShippingCost = findViewById(R.id.tvDetailShippingCost);
         tvGrandTotal = findViewById(R.id.tvDetailGrandTotal);
+        cardOrderRefund = findViewById(R.id.cardOrderRefund);
+        tvOrderRefundTotalRefunded = findViewById(R.id.tvOrderRefundTotalRefunded);
+        tvOrderRefundInfo = findViewById(R.id.tvOrderRefundInfo);
+        btnOrderRequestRefund = findViewById(R.id.btnOrderRequestRefund);
+        btnOrderViewRefunds = findViewById(R.id.btnOrderViewRefunds);
 
         btnPayMidtrans = findViewById(R.id.btnPayMidtrans);
         btnPayOrder = findViewById(R.id.btnPayOrder);
@@ -181,6 +192,30 @@ public class OrderDetailActivity extends AppCompatActivity {
                     syncPaymentStatus();
                 }
         );
+
+        refundLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (result.getResultCode() == RESULT_OK) {
+                        loadOrderDetail(false);
+                    }
+                }
+        );
+
+        if (btnOrderRequestRefund != null) {
+            btnOrderRequestRefund.setOnClickListener(v -> {
+                Intent intent = new Intent(OrderDetailActivity.this, RefundFormActivity.class);
+                intent.putExtra(RefundFormActivity.EXTRA_ORDER_ID, orderId);
+                refundLauncher.launch(intent);
+            });
+        }
+        if (btnOrderViewRefunds != null) {
+            btnOrderViewRefunds.setOnClickListener(v -> {
+                Intent intent = new Intent(OrderDetailActivity.this, RefundListActivity.class);
+                startActivity(intent);
+            });
+        }
 
         RecyclerView rvItems = findViewById(R.id.rvOrderDetailItems);
         rvItems.setLayoutManager(new LinearLayoutManager(this));
@@ -376,7 +411,68 @@ public class OrderDetailActivity extends AppCompatActivity {
         itemAdapter.notifyDataSetChanged();
 
         renderStatusTimeline(order.get("status_history"));
+        bindRefundInfo(order.get("refund_info"));
         updateActionVisibility();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void bindRefundInfo(@Nullable Object rawRefundInfo) {
+        if (cardOrderRefund == null) return;
+        if (!OrderStatusHelper.STATUS_DONE.equals(currentStatus) || !(rawRefundInfo instanceof Map)) {
+            cardOrderRefund.setVisibility(View.GONE);
+            return;
+        }
+
+        Map<String, Object> refundInfo = (Map<String, Object>) rawRefundInfo;
+        boolean refundable = Boolean.TRUE.equals(refundInfo.get("refundable"));
+        boolean hasPending = Boolean.TRUE.equals(refundInfo.get("has_pending"));
+        long totalRefunded = ApiUtils.getLong(refundInfo, "total_refunded");
+        String deadline = ApiUtils.getString(refundInfo, "deadline", "").trim();
+
+        boolean hasAnyRefundableItem = false;
+        for (Map<String, Object> item : orderItems) {
+            if (ApiUtils.getInt(item, "refundable_qty") > 0) {
+                hasAnyRefundableItem = true;
+                break;
+            }
+        }
+
+        cardOrderRefund.setVisibility(View.VISIBLE);
+
+        if (totalRefunded > 0) {
+            tvOrderRefundTotalRefunded.setText(getString(
+                    R.string.order_refund_total_refunded, ApiUtils.formatRupiah(totalRefunded)));
+            tvOrderRefundTotalRefunded.setVisibility(View.VISIBLE);
+        } else {
+            tvOrderRefundTotalRefunded.setVisibility(View.GONE);
+        }
+
+        if (refundable) {
+            if (!deadline.isEmpty()) {
+                tvOrderRefundInfo.setText(getString(
+                        R.string.order_refund_deadline, OrderStatusHelper.formatOrderDate(deadline)));
+                tvOrderRefundInfo.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+                tvOrderRefundInfo.setVisibility(View.VISIBLE);
+            } else {
+                tvOrderRefundInfo.setVisibility(View.GONE);
+            }
+            btnOrderRequestRefund.setVisibility(View.VISIBLE);
+            btnOrderViewRefunds.setVisibility(totalRefunded > 0 ? View.VISIBLE : View.GONE);
+        } else if (hasPending) {
+            tvOrderRefundInfo.setText(R.string.order_refund_pending_note);
+            tvOrderRefundInfo.setTextColor(ContextCompat.getColor(this, R.color.status_warning_text));
+            tvOrderRefundInfo.setVisibility(View.VISIBLE);
+            btnOrderRequestRefund.setVisibility(View.GONE);
+            btnOrderViewRefunds.setVisibility(View.VISIBLE);
+        } else {
+            tvOrderRefundInfo.setText(hasAnyRefundableItem
+                    ? R.string.order_refund_expired_note
+                    : R.string.order_refund_all_refunded_note);
+            tvOrderRefundInfo.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            tvOrderRefundInfo.setVisibility(View.VISIBLE);
+            btnOrderRequestRefund.setVisibility(View.GONE);
+            btnOrderViewRefunds.setVisibility(totalRefunded > 0 ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void copyTrackingNumber() {

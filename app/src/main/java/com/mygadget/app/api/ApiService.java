@@ -220,4 +220,38 @@ public interface ApiService {
     /** Ringkasan statistik penjualan & stok menipis (admin, hanya baca). Query days: 7 atau 30. */
     @GET("api/admin/stats")
     Call<ResponseBody> getAdminStats(@Query("days") int days);
+
+    // ================= REFUND PER PRODUK =================
+
+    /** Upload foto bukti refund (multipart field "image", maks. 2 MB). */
+    @Multipart
+    @POST("api/refunds/evidence")
+    Call<ResponseBody> uploadRefundEvidence(@Part MultipartBody.Part image);
+
+    /** Ajukan refund per produk untuk pesanan selesai. Body: reason, description, evidence_url, items[]. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @POST("api/orders/{id}/refunds")
+    Call<ResponseBody> createRefund(@Path("id") int orderId, @Body Map<String, Object> body);
+
+    /** Daftar pengajuan refund milik user login (berhalaman, filter status opsional). */
+    @GET("api/refunds")
+    Call<ResponseBody> getRefunds(@Query("page") int page,
+                                  @Query("limit") int limit,
+                                  @Query("status") String status);
+
+    /** Detail satu pengajuan refund beserta daftar item (pemilik atau admin). */
+    @GET("api/refunds/{id}")
+    Call<ResponseBody> getRefundDetail(@Path("id") int refundId);
+
+    /** Daftar semua pengajuan refund dari seluruh pengguna (admin, berhalaman, filter status & cari opsional). */
+    @GET("api/admin/refunds")
+    Call<ResponseBody> getAdminRefunds(@Query("page") int page,
+                                       @Query("limit") int limit,
+                                       @Query("status") String status,
+                                       @Query("search") String search);
+
+    /** Proses keputusan refund oleh admin. Body: {"action": "setuju"|"tolak", "admin_note": "..."}. */
+    @Headers({"Content-Type: application/json", "Accept: application/json"})
+    @PUT("api/admin/refunds/{id}")
+    Call<ResponseBody> processAdminRefund(@Path("id") int refundId, @Body Map<String, Object> body);
 }

@@ -307,4 +307,93 @@
     <string name="product_weight_hint">Berat (gram)</string>
     <string name="product_weight_helper">1–100.000 gram (default 500)</string>
     <string name="product_weight_spec_label">Berat</string>
+
+    <!-- Refund per Produk -->
+    <string name="refund_status_pending">Diajukan</string>
+    <string name="refund_status_approved">Disetujui</string>
+    <string name="refund_status_rejected">Ditolak</string>
+
+    <string name="refund_reason_defect">Produk cacat</string>
+    <string name="refund_reason_shipping_damage">Rusak saat pengiriman</string>
+    <string name="refund_reason_wrong_item">Salah barang</string>
+    <string name="refund_reason_other">Lainnya</string>
+
+    <string name="order_item_refunded_qty">Direfund %1$d</string>
+    <string name="order_item_pending_qty">Diproses %1$d</string>
+    <string name="order_refund_card_title">Pengembalian Barang (Refund)</string>
+    <string name="order_refund_deadline">Dapat diajukan sampai %1$s</string>
+    <string name="order_refund_pending_note">Pengajuan refund sedang diproses admin</string>
+    <string name="order_refund_expired_note">Batas pengajuan refund telah lewat</string>
+    <string name="order_refund_all_refunded_note">Seluruh item pesanan ini telah direfund</string>
+    <string name="order_refund_total_refunded">Total dikembalikan: %1$s</string>
+    <string name="order_refund_action_request">Ajukan Refund</string>
+    <string name="order_refund_action_view">Lihat Refund</string>
+
+    <string name="refund_form_title">Ajukan Refund</string>
+    <string name="refund_form_items_title">Pilih Produk yang Direfund</string>
+    <string name="refund_form_max_qty">Maks %1$d</string>
+    <string name="refund_form_reason_title">Alasan Refund</string>
+    <string name="refund_form_reason_hint">Pilih alasan refund</string>
+    <string name="refund_form_desc_title">Penjelasan Masalah</string>
+    <string name="refund_form_desc_hint">Jelaskan kondisi barang (10–500 karakter)</string>
+    <string name="refund_form_desc_error">Penjelasan minimal 10 karakter dan maksimal 500 karakter</string>
+    <string name="refund_form_evidence_title">Foto Bukti</string>
+    <string name="refund_form_evidence_helper">Wajib unggah 1 foto bukti (JPG/PNG/WebP, dikompres otomatis ≤ 2 MB)</string>
+    <string name="refund_form_pick_photo">Pilih Foto</string>
+    <string name="refund_form_change_photo">Ganti Foto</string>
+    <string name="refund_form_evidence_desc">Pratinjau foto bukti refund</string>
+    <string name="refund_form_summary_title">Ringkasan Estimasi</string>
+    <string name="refund_form_selected_count">%1$d produk dipilih (%2$d unit)</string>
+    <string name="refund_form_estimate_label">Estimasi pengembalian barang</string>
+    <string name="refund_form_estimate_note">Nominal akhir dihitung server. Ongkir juga dikembalikan bila seluruh barang pesanan direfund.</string>
+    <string name="refund_form_submit">Kirim Pengajuan</string>
+    <string name="refund_form_submitting">Mengirim…</string>
+    <string name="refund_form_uploading">Mengunggah foto bukti…</string>
+    <string name="refund_form_success">Pengajuan refund terkirim</string>
+    <string name="refund_form_empty_title">Tidak Ada Barang yang Bisa Direfund</string>
+    <string name="refund_form_empty_desc">Semua barang pada pesanan ini sudah direfund atau sedang diproses.</string>
+    <string name="refund_form_qty_minus">Kurangi jumlah refund</string>
+    <string name="refund_form_qty_plus">Tambah jumlah refund</string>
+
+    <string name="profile_my_refunds">Refund Saya</string>
+    <string name="refund_list_title">Refund Saya</string>
+    <string name="refund_list_empty_title">Belum Ada Pengajuan Refund</string>
+    <string name="refund_list_empty_desc">Pengajuan refund untuk pesanan selesai akan tampil di sini.</string>
+    <string name="refund_list_empty_filter_desc">Tidak ada pengajuan refund dengan status ini.</string>
+    <string name="refund_item_preview_single">%1$s</string>
+    <string name="refund_item_preview_multi">%1$s +%2$d item lain</string>
+    <string name="refund_item_order_code">Pesanan %1$s</string>
+
+    <string name="refund_detail_title">Detail Refund</string>
+    <string name="refund_detail_customer_label">Pelanggan</string>
+    <string name="refund_detail_reason_label">Alasan</string>
+    <string name="refund_detail_desc_label">Penjelasan</string>
+    <string name="refund_detail_evidence_title">Foto Bukti</string>
+    <string name="refund_detail_evidence_hint">Ketuk foto untuk memperbesar</string>
+    <string name="refund_detail_items_title">Produk Direfund</string>
+    <string name="refund_detail_breakdown_title">Rincian Pengembalian</string>
+    <string name="refund_detail_items_amount">Harga barang</string>
+    <string name="refund_detail_shipping_refund">Ongkir dikembalikan</string>
+    <string name="refund_detail_total_refund">Total Refund</string>
+    <string name="refund_detail_admin_section">Keputusan Admin</string>
+    <string name="refund_detail_admin_note_label">Catatan Admin</string>
+    <string name="refund_detail_processed_by">Diproses oleh %1$s</string>
+    <string name="refund_detail_processed_at">Waktu diproses: %1$s</string>
+    <string name="refund_action_approve">Setujui</string>
+    <string name="refund_action_reject">Tolak</string>
+    <string name="refund_approve_dialog_title">Setujui Refund?</string>
+    <string name="refund_approve_dialog_message">Setujui pengajuan refund %1$s sebesar %2$s? Dana akan ditandai dikembalikan secara simulasi dan tidak dapat dibatalkan.</string>
+    <string name="refund_reject_dialog_title">Tolak Refund</string>
+    <string name="refund_reject_note_hint">Alasan penolakan (minimal 5 karakter)</string>
+    <string name="refund_reject_note_error">Catatan penolakan minimal 5 karakter</string>
+    <string name="refund_approved_success">Pengajuan refund disetujui</string>
+    <string name="refund_rejected_success">Pengajuan refund ditolak</string>
+    <string name="refund_photo_dialog_close">Tutup</string>
+
+    <string name="admin_manage_refunds">Kelola Refund</string>
+    <string name="admin_manage_refunds_desc">Tinjau dan proses pengajuan refund pelanggan</string>
+    <string name="admin_refunds_search_hint">Cari kode refund, pesanan, atau pelanggan</string>
+    <string name="admin_refunds_empty_title">Belum Ada Pengajuan Refund</string>
+    <string name="admin_refunds_empty_desc">Pengajuan refund dari pelanggan akan muncul di sini.</string>
+    <string name="admin_refunds_empty_filter_desc">Tidak ada pengajuan refund yang cocok dengan filter atau pencarian.</string>
 </resources>

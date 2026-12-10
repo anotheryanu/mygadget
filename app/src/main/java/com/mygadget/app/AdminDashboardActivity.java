@@ -81,6 +81,9 @@ public class AdminDashboardActivity extends AppCompatActivity {
         findViewById(R.id.cardManageOrders).setOnClickListener(v ->
                 startActivity(new Intent(this, AdminOrdersActivity.class)));
 
+        findViewById(R.id.cardManageRefunds).setOnClickListener(v ->
+                startActivity(new Intent(this, AdminRefundsActivity.class)));
+
         findViewById(R.id.cardAdminStats).setOnClickListener(v ->
                 startActivity(new Intent(this, AdminStatsActivity.class)));
 

@@ -30,6 +30,15 @@ public final class OrderStatusHelper {
     public static final String PAYMENT_E_WALLET = "e_wallet";
     public static final String PAYMENT_COD = "cod";
 
+    public static final String REFUND_STATUS_PENDING = "diajukan";
+    public static final String REFUND_STATUS_APPROVED = "disetujui";
+    public static final String REFUND_STATUS_REJECTED = "ditolak";
+
+    public static final String REFUND_REASON_DEFECT = "cacat_produk";
+    public static final String REFUND_REASON_SHIPPING_DAMAGE = "rusak_pengiriman";
+    public static final String REFUND_REASON_WRONG_ITEM = "salah_barang";
+    public static final String REFUND_REASON_OTHER = "lainnya";
+
     private OrderStatusHelper() {
     }
 
@@ -201,5 +210,69 @@ public final class OrderStatusHelper {
         if (raw == null) return false;
         String trimmed = raw.trim();
         return trimmed.matches("^[A-Za-z0-9-]{8,30}$");
+    }
+
+    /** Terapkan label & warna badge untuk status refund (diajukan=kuning, disetujui=hijau, ditolak=merah). */
+    public static void applyRefundStatusBadge(@Nullable TextView badgeView, @Nullable String rawStatus) {
+        if (badgeView == null) return;
+        Context ctx = badgeView.getContext();
+        String status = rawStatus != null ? rawStatus.trim().toLowerCase(Locale.US) : "";
+
+        switch (status) {
+            case REFUND_STATUS_PENDING:
+                badgeView.setText(R.string.refund_status_pending);
+                badgeView.setBackgroundResource(R.drawable.bg_badge_warning);
+                badgeView.setTextColor(ContextCompat.getColor(ctx, R.color.status_warning_text));
+                break;
+            case REFUND_STATUS_APPROVED:
+                badgeView.setText(R.string.refund_status_approved);
+                badgeView.setBackgroundResource(R.drawable.bg_badge_success);
+                badgeView.setTextColor(ContextCompat.getColor(ctx, R.color.status_success_text));
+                break;
+            case REFUND_STATUS_REJECTED:
+                badgeView.setText(R.string.refund_status_rejected);
+                badgeView.setBackgroundResource(R.drawable.bg_badge_error);
+                badgeView.setTextColor(ContextCompat.getColor(ctx, R.color.status_error_text));
+                break;
+            default:
+                badgeView.setText(status.isEmpty() ? "-" : status);
+                badgeView.setBackgroundResource(R.drawable.bg_badge_neutral);
+                badgeView.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary));
+                break;
+        }
+    }
+
+    /** Label bahasa Indonesia untuk status refund. */
+    @NonNull
+    public static String getRefundStatusLabel(@NonNull Context ctx, @Nullable String rawStatus) {
+        String status = rawStatus != null ? rawStatus.trim().toLowerCase(Locale.US) : "";
+        switch (status) {
+            case REFUND_STATUS_PENDING:
+                return ctx.getString(R.string.refund_status_pending);
+            case REFUND_STATUS_APPROVED:
+                return ctx.getString(R.string.refund_status_approved);
+            case REFUND_STATUS_REJECTED:
+                return ctx.getString(R.string.refund_status_rejected);
+            default:
+                return status.isEmpty() ? "-" : status;
+        }
+    }
+
+    /** Label bahasa Indonesia untuk alasan refund dari enum backend. */
+    @NonNull
+    public static String formatRefundReason(@NonNull Context ctx, @Nullable String rawReason) {
+        String reason = rawReason != null ? rawReason.trim().toLowerCase(Locale.US) : "";
+        switch (reason) {
+            case REFUND_REASON_DEFECT:
+                return ctx.getString(R.string.refund_reason_defect);
+            case REFUND_REASON_SHIPPING_DAMAGE:
+                return ctx.getString(R.string.refund_reason_shipping_damage);
+            case REFUND_REASON_WRONG_ITEM:
+                return ctx.getString(R.string.refund_reason_wrong_item);
+            case REFUND_REASON_OTHER:
+                return ctx.getString(R.string.refund_reason_other);
+            default:
+                return reason.isEmpty() ? "-" : reason;
+        }
     }
 }

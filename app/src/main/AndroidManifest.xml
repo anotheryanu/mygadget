@@ -78,6 +78,19 @@
             android:exported="false" />
 
         <activity
+            android:name=".RefundFormActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".RefundListActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".RefundDetailActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".PaymentWebViewActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false" />
@@ -108,6 +121,11 @@
         <activity
             android:name=".AdminOrderDetailActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".AdminRefundsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".AdminStatsActivity"

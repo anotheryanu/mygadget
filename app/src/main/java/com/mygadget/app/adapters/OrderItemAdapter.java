@@ -82,6 +82,26 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
                 R.string.orders_qty_price, quantity, ApiUtils.formatRupiah(unitPrice)));
         holder.tvSubtotal.setText(ApiUtils.formatRupiah(subtotal));
 
+        int refundedQty = ApiUtils.getInt(item, "refunded_qty");
+        int pendingQty = ApiUtils.getInt(item, "pending_qty");
+        if (holder.tvRefundNote != null) {
+            if (refundedQty > 0 && pendingQty > 0) {
+                holder.tvRefundNote.setText(
+                        context.getString(R.string.order_item_refunded_qty, refundedQty)
+                                + " · "
+                                + context.getString(R.string.order_item_pending_qty, pendingQty));
+                holder.tvRefundNote.setVisibility(View.VISIBLE);
+            } else if (refundedQty > 0) {
+                holder.tvRefundNote.setText(context.getString(R.string.order_item_refunded_qty, refundedQty));
+                holder.tvRefundNote.setVisibility(View.VISIBLE);
+            } else if (pendingQty > 0) {
+                holder.tvRefundNote.setText(context.getString(R.string.order_item_pending_qty, pendingQty));
+                holder.tvRefundNote.setVisibility(View.VISIBLE);
+            } else {
+                holder.tvRefundNote.setVisibility(View.GONE);
+            }
+        }
+
         if (canLoadImage(context)) {
             if (!imageUrl.trim().isEmpty()) {
                 Glide.with(context)
@@ -153,6 +173,7 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
         final TextView tvName;
         final TextView tvQtyPrice;
         final TextView tvDeletedNote;
+        final TextView tvRefundNote;
         final TextView tvSubtotal;
         final MaterialButton btnReview;
 
@@ -162,6 +183,7 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.View
             tvName = itemView.findViewById(R.id.tvOrderItemName);
             tvQtyPrice = itemView.findViewById(R.id.tvOrderItemQtyPrice);
             tvDeletedNote = itemView.findViewById(R.id.tvOrderItemDeletedNote);
+            tvRefundNote = itemView.findViewById(R.id.tvOrderItemRefundNote);
             tvSubtotal = itemView.findViewById(R.id.tvOrderItemSubtotal);
             btnReview = itemView.findViewById(R.id.btnOrderItemReview);
         }

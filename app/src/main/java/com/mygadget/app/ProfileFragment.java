@@ -69,6 +69,7 @@ public class ProfileFragment extends Fragment {
         layoutProfileError = view.findViewById(R.id.layoutProfileError);
         rowEditProfile = view.findViewById(R.id.rowEditProfile);
         rowOrderHistory = view.findViewById(R.id.rowOrderHistory);
+        View rowMyRefunds = view.findViewById(R.id.rowMyRefunds);
         rowAboutApp = view.findViewById(R.id.rowAboutApp);
         btnAdminMode = view.findViewById(R.id.btnAdminMode);
         dividerAdminMode = view.findViewById(R.id.dividerAdminMode);
@@ -92,6 +93,12 @@ public class ProfileFragment extends Fragment {
             rowOrderHistory.setOnClickListener(v -> {
                 if (!isAdded()) return;
                 startActivity(new Intent(requireActivity(), OrderHistoryActivity.class));
+            });
+        }
+        if (rowMyRefunds != null) {
+            rowMyRefunds.setOnClickListener(v -> {
+                if (!isAdded()) return;
+                startActivity(new Intent(requireActivity(), RefundListActivity.class));
             });
         }
         if (rowAboutApp != null) {
