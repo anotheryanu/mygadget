@@ -396,4 +396,24 @@
     <string name="admin_refunds_empty_title">Belum Ada Pengajuan Refund</string>
     <string name="admin_refunds_empty_desc">Pengajuan refund dari pelanggan akan muncul di sini.</string>
     <string name="admin_refunds_empty_filter_desc">Tidak ada pengajuan refund yang cocok dengan filter atau pencarian.</string>
+
+    <!-- Revisi 6: Android Ongkir RajaOngkir -->
+    <string name="checkout_destination_title">Kota / Kecamatan Tujuan</string>
+    <string name="checkout_destination_hint">Ketik minimal 3 huruf (cth: Kotabumi)</string>
+    <string name="checkout_destination_helper">Pilih tujuan untuk ongkir asli. Tanpa tujuan, ongkir memakai tarif perkiraan.</string>
+    <string name="checkout_destination_searching">Mencari tujuan…</string>
+    <string name="checkout_destination_empty">Tujuan tidak ditemukan. Coba kata kunci lain.</string>
+    <string name="checkout_destination_unavailable">Pencarian kota tidak tersedia, ongkir memakai tarif perkiraan</string>
+    <string name="checkout_destination_selected">Tujuan: %1$s</string>
+    <string name="checkout_destination_change">Ubah</string>
+    <string name="checkout_destination_err_required">Pilih kota/kecamatan tujuan terlebih dahulu</string>
+    <string name="checkout_shipping_fallback">Tarif asli sedang tidak tersedia, memakai tarif perkiraan</string>
+    <string name="checkout_shipping_estimate_badge">Perkiraan</string>
+    <string name="checkout_shipping_service">Layanan %1$s</string>
+
+    <string name="order_detail_shipping_service_label">Layanan</string>
+    <string name="order_detail_shipping_etd_label">Estimasi</string>
+    <string name="order_detail_destination_label">Tujuan</string>
+    <string name="shipping_source_rajaongkir">Tarif RajaOngkir</string>
+    <string name="shipping_source_simulasi">Tarif perkiraan</string>
 </resources>

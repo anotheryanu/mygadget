@@ -186,6 +186,64 @@ public final class OrderStatusHelper {
         return trimmed;
     }
 
+    // ---------------- RajaOngkir (Revisi 6) ----------------
+
+    public static final String SHIPPING_SOURCE_RAJAONGKIR = "rajaongkir";
+    public static final String SHIPPING_SOURCE_SIMULASI = "simulasi";
+
+    /**
+     * Ubah estimasi dari RajaOngkir (bahasa Inggris, mis. "2-3 day" / "1 days" / "2-3 day(s)")
+     * menjadi bahasa Indonesia ("2-3 hari"). Teks yang sudah berbahasa Indonesia dibiarkan.
+     * Null / kosong menjadi "-".
+     */
+    @NonNull
+    public static String formatShippingEtd(@Nullable String rawEtd) {
+        if (rawEtd == null) return "-";
+        String etd = rawEtd.trim();
+        if (etd.isEmpty()) return "-";
+
+        // Samakan bentuk: "day", "days", "day(s)" -> "hari"; "hour(s)" -> "jam".
+        String normalized = etd.replaceAll("(?i)\\bday\\(s\\)", "hari")
+                .replaceAll("(?i)\\bdays\\b", "hari")
+                .replaceAll("(?i)\\bday\\b", "hari")
+                .replaceAll("(?i)\\bhour\\(s\\)", "jam")
+                .replaceAll("(?i)\\bhours\\b", "jam")
+                .replaceAll("(?i)\\bhour\\b", "jam")
+                .replaceAll("(?i)\\bweeks?\\b", "minggu")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return normalized.isEmpty() ? "-" : normalized;
+    }
+
+    /** Label sumber ongkir: "Tarif RajaOngkir" atau "Tarif perkiraan". */
+    @NonNull
+    public static String getShippingSourceLabel(@NonNull Context ctx, @Nullable String rawSource) {
+        String source = rawSource != null ? rawSource.trim().toLowerCase(Locale.US) : "";
+        return SHIPPING_SOURCE_RAJAONGKIR.equals(source)
+                ? ctx.getString(R.string.shipping_source_rajaongkir)
+                : ctx.getString(R.string.shipping_source_simulasi);
+    }
+
+    /** True bila opsi/pesanan memakai tarif asli RajaOngkir. */
+    public static boolean isRajaOngkirSource(@Nullable String rawSource) {
+        return rawSource != null && SHIPPING_SOURCE_RAJAONGKIR.equalsIgnoreCase(rawSource.trim());
+    }
+
+    /**
+     * Nama kurir untuk ditampilkan. Bila nama sudah memuat layanan (mis. "JNE REG") cukup pakai itu;
+     * bila belum dan layanan tersedia, gabungkan menjadi "JNE REG".
+     */
+    @NonNull
+    public static String formatCourierWithService(@Nullable String courierName,
+                                                  @Nullable String service) {
+        String name = courierName != null ? courierName.trim() : "";
+        String svc = service != null ? service.trim() : "";
+        if (name.isEmpty()) return svc.isEmpty() ? "-" : svc;
+        if (svc.isEmpty()) return name;
+        if (name.toUpperCase(Locale.US).contains(svc.toUpperCase(Locale.US))) return name;
+        return name + " " + svc;
+    }
+
     /** Format berat dalam gram menjadi label singkat Indonesia ("500 g", "1 kg", "2,4 kg"). */
     @NonNull
     public static String formatWeight(int weightGram) {

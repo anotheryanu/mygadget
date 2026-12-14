@@ -304,6 +304,86 @@
                                     android:textSize="@dimen/text_caption" />
                             </LinearLayout>
 
+                            <!-- Layanan (Revisi 6; tampil bila shipping_service terisi) -->
+                            <LinearLayout
+                                android:id="@+id/rowDetailService"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_shipping_service_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailService"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <!-- Estimasi (Revisi 6) -->
+                            <LinearLayout
+                                android:id="@+id/rowDetailEtd"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_shipping_etd_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailEtd"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
+                            <!-- Tujuan (Revisi 6; tampil bila shipping_destination_label terisi) -->
+                            <LinearLayout
+                                android:id="@+id/rowDetailDestination"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:orientation="horizontal"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/order_detail_destination_label"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <TextView
+                                    android:id="@+id/tvDetailDestination"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="2"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:gravity="end"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_caption" />
+                            </LinearLayout>
+
                             <!-- Berat -->
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -351,6 +431,17 @@
                                     android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_caption" />
                             </LinearLayout>
+
+                            <!-- Sumber tarif (Revisi 6): "Tarif RajaOngkir" / "Tarif perkiraan" -->
+                            <TextView
+                                android:id="@+id/tvDetailShippingSource"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="end"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="@dimen/text_caption"
+                                android:visibility="gone" />
 
                             <!-- Waktu Dikirim (tampil bila shipped_at terisi) -->
                             <LinearLayout

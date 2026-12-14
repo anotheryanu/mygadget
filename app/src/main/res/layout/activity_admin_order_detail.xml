@@ -314,6 +314,86 @@
                             android:textSize="@dimen/text_caption" />
                     </LinearLayout>
 
+                    <!-- Layanan (Revisi 6) -->
+                    <LinearLayout
+                        android:id="@+id/rowAdminDetailService"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/order_detail_shipping_service_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="@dimen/text_caption" />
+
+                        <TextView
+                            android:id="@+id/tvAdminDetailService"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_caption" />
+                    </LinearLayout>
+
+                    <!-- Estimasi (Revisi 6) -->
+                    <LinearLayout
+                        android:id="@+id/rowAdminDetailEtd"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/order_detail_shipping_etd_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="@dimen/text_caption" />
+
+                        <TextView
+                            android:id="@+id/tvAdminDetailEtd"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_caption" />
+                    </LinearLayout>
+
+                    <!-- Tujuan (Revisi 6) -->
+                    <LinearLayout
+                        android:id="@+id/rowAdminDetailDestination"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/order_detail_destination_label"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="@dimen/text_caption" />
+
+                        <TextView
+                            android:id="@+id/tvAdminDetailDestination"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="2"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="end"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_caption" />
+                    </LinearLayout>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -359,6 +439,17 @@
                             android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_caption" />
                     </LinearLayout>
+
+                    <!-- Sumber tarif (Revisi 6) -->
+                    <TextView
+                        android:id="@+id/tvAdminDetailShippingSource"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="end"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="@dimen/text_caption"
+                        android:visibility="gone" />
 
                     <LinearLayout
                         android:id="@+id/rowAdminDetailShippedAt"

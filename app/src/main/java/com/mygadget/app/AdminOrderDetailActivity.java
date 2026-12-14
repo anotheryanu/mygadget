@@ -66,6 +66,13 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
     private TextView tvCourierName;
     private TextView tvTotalWeight;
     private TextView tvShippingFeeCard;
+    private View rowService;
+    private TextView tvService;
+    private View rowEtd;
+    private TextView tvEtd;
+    private View rowDestination;
+    private TextView tvDestination;
+    private TextView tvShippingSource;
     private View rowShippedAt;
     private TextView tvShippedAt;
     private TextView tvTrackingNumber;
@@ -86,6 +93,10 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
     private String currentStatus = "";
     private String currentPaidVia = "";
     private String currentCourierName = "";
+    private String currentShippingService = "";
+    private String currentShippingEtd = "";
+    private String currentShippingSource = "";
+    private String currentDestinationLabel = "";
     private int currentTotalWeightGram = 0;
     private long currentSubtotal = 0L;
     private long currentShippingCost = 0L;
@@ -124,6 +135,13 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         tvCourierName = findViewById(R.id.tvAdminDetailCourierName);
         tvTotalWeight = findViewById(R.id.tvAdminDetailTotalWeight);
         tvShippingFeeCard = findViewById(R.id.tvAdminDetailShippingFeeCard);
+        rowService = findViewById(R.id.rowAdminDetailService);
+        tvService = findViewById(R.id.tvAdminDetailService);
+        rowEtd = findViewById(R.id.rowAdminDetailEtd);
+        tvEtd = findViewById(R.id.tvAdminDetailEtd);
+        rowDestination = findViewById(R.id.rowAdminDetailDestination);
+        tvDestination = findViewById(R.id.tvAdminDetailDestination);
+        tvShippingSource = findViewById(R.id.tvAdminDetailShippingSource);
         rowShippedAt = findViewById(R.id.rowAdminDetailShippedAt);
         tvShippedAt = findViewById(R.id.tvAdminDetailShippedAt);
         tvTrackingNumber = findViewById(R.id.tvAdminDetailTrackingNumber);
@@ -197,6 +215,11 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         currentTotalWeightGram = ApiUtils.getInt(order, "total_weight_gram");
         currentTrackingNumber = ApiUtils.getString(order, "tracking_number", "").trim();
         currentShippedAt = ApiUtils.getString(order, "shipped_at", "").trim();
+        // Revisi 6: field ongkir RajaOngkir (null-safe untuk pesanan lama).
+        currentShippingService = ApiUtils.getString(order, "shipping_service", "").trim();
+        currentShippingEtd = ApiUtils.getString(order, "shipping_etd", "").trim();
+        currentShippingSource = ApiUtils.getString(order, "shipping_source", "").trim();
+        currentDestinationLabel = ApiUtils.getString(order, "shipping_destination_label", "").trim();
 
         ((TextView) findViewById(R.id.tvAdminDetailCode)).setText(orderCode);
         ((TextView) findViewById(R.id.tvAdminDetailDate)).setText(OrderStatusHelper.formatOrderDate(createdAt));
@@ -293,6 +316,10 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
                         currentTotalWeightGram = ApiUtils.getInt(data, "total_weight_gram");
                         currentTrackingNumber = ApiUtils.getString(data, "tracking_number", "").trim();
                         currentShippedAt = ApiUtils.getString(data, "shipped_at", "").trim();
+                        currentShippingService = ApiUtils.getString(data, "shipping_service", "").trim();
+                        currentShippingEtd = ApiUtils.getString(data, "shipping_etd", "").trim();
+                        currentShippingSource = ApiUtils.getString(data, "shipping_source", "").trim();
+                        currentDestinationLabel = ApiUtils.getString(data, "shipping_destination_label", "").trim();
 
                         updateShippingAndPaymentUi();
                         updateStatusUi();
@@ -313,9 +340,46 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         if (cardShipping != null) {
             if (!currentCourierName.isEmpty() || !currentTrackingNumber.isEmpty()) {
                 cardShipping.setVisibility(View.VISIBLE);
-                tvCourierName.setText(currentCourierName.isEmpty() ? "-" : currentCourierName);
+                tvCourierName.setText(currentCourierName.isEmpty()
+                        ? "-"
+                        : OrderStatusHelper.formatCourierWithService(currentCourierName, currentShippingService));
                 tvTotalWeight.setText(OrderStatusHelper.formatWeight(currentTotalWeightGram));
                 tvShippingFeeCard.setText(ApiUtils.formatRupiah(currentShippingCost));
+
+                // Revisi 6: layanan, estimasi, tujuan, sumber tarif (null-safe).
+                if (rowService != null) {
+                    if (!currentShippingService.isEmpty()) {
+                        tvService.setText(currentShippingService);
+                        rowService.setVisibility(View.VISIBLE);
+                    } else {
+                        rowService.setVisibility(View.GONE);
+                    }
+                }
+                if (rowEtd != null) {
+                    if (!currentShippingEtd.isEmpty()) {
+                        tvEtd.setText(OrderStatusHelper.formatShippingEtd(currentShippingEtd));
+                        rowEtd.setVisibility(View.VISIBLE);
+                    } else {
+                        rowEtd.setVisibility(View.GONE);
+                    }
+                }
+                if (rowDestination != null) {
+                    if (!currentDestinationLabel.isEmpty()) {
+                        tvDestination.setText(currentDestinationLabel);
+                        rowDestination.setVisibility(View.VISIBLE);
+                    } else {
+                        rowDestination.setVisibility(View.GONE);
+                    }
+                }
+                if (tvShippingSource != null) {
+                    if (!currentShippingSource.isEmpty()) {
+                        tvShippingSource.setText(
+                                OrderStatusHelper.getShippingSourceLabel(this, currentShippingSource));
+                        tvShippingSource.setVisibility(View.VISIBLE);
+                    } else {
+                        tvShippingSource.setVisibility(View.GONE);
+                    }
+                }
 
                 if (!currentShippedAt.isEmpty()) {
                     rowShippedAt.setVisibility(View.VISIBLE);
@@ -406,7 +470,9 @@ public class AdminOrderDetailActivity extends AppCompatActivity {
         TextInputLayout tilTracking = dialogView.findViewById(R.id.tilDialogTrackingNumber);
         TextInputEditText etTracking = dialogView.findViewById(R.id.etDialogTrackingNumber);
 
-        String courierDisplay = currentCourierName.isEmpty() ? "-" : currentCourierName;
+        String courierDisplay = currentCourierName.isEmpty()
+                ? "-"
+                : OrderStatusHelper.formatCourierWithService(currentCourierName, currentShippingService);
         tvCourier.setText(getString(R.string.admin_ship_dialog_courier, courierDisplay));
 
         etTracking.setFilters(new InputFilter[]{

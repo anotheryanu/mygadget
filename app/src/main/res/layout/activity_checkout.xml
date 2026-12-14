@@ -321,6 +321,117 @@
                                 android:textSize="@dimen/text_caption" />
                         </LinearLayout>
 
+                        <!-- Revisi 6: Kota / Kecamatan Tujuan (RajaOngkir) -->
+                        <LinearLayout
+                            android:id="@+id/layoutDestinationBlock"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_md"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:text="@string/checkout_destination_title"
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_body"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/tilDestination"
+                                style="@style/Widget.MyGadget.TextInputLayout"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_sm"
+                                android:hint="@string/checkout_destination_hint"
+                                app:boxBackgroundColor="@color/bg_app"
+                                app:endIconMode="clear_text">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/etDestination"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:imeOptions="actionSearch"
+                                    android:inputType="textCapWords"
+                                    android:maxLines="1"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="@dimen/text_body" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <TextView
+                                android:id="@+id/tvDestinationStatus"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:text="@string/checkout_destination_helper"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="@dimen/text_caption" />
+
+                            <ProgressBar
+                                android:id="@+id/progressDestination"
+                                style="?android:attr/progressBarStyleSmall"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:indeterminateTint="@color/primary_navy"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/layoutDestinationResults"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:background="@drawable/bg_badge_neutral"
+                                android:orientation="vertical"
+                                android:visibility="gone" />
+
+                            <!-- Tujuan terpilih -->
+                            <LinearLayout
+                                android:id="@+id/layoutDestinationSelected"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_xs"
+                                android:background="@drawable/bg_badge_blue"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="@dimen/space_md"
+                                android:paddingVertical="@dimen/space_sm"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvDestinationSelected"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/primary_navy"
+                                    android:textSize="@dimen/text_caption" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnDestinationChange"
+                                    style="@style/Widget.MyGadget.Button.Text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="@dimen/touch_target_min"
+                                    android:text="@string/checkout_destination_change" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Info tarif cadangan (fallback_reason) -->
+                        <TextView
+                            android:id="@+id/tvShippingFallback"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_sm"
+                            android:background="@drawable/bg_badge_warning"
+                            android:paddingHorizontal="@dimen/space_md"
+                            android:paddingVertical="@dimen/space_sm"
+                            android:text="@string/checkout_shipping_fallback"
+                            android:textColor="@color/status_warning_text"
+                            android:textSize="@dimen/text_caption"
+                            android:visibility="gone" />
+
                         <LinearLayout
                             android:id="@+id/layoutShippingError"
                             android:layout_width="match_parent"

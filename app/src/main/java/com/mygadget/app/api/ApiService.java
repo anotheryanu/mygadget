@@ -142,7 +142,19 @@ public interface ApiService {
     @GET("api/shipping/options")
     Call<ResponseBody> getShippingOptions();
 
-    /** Checkout keranjang menjadi pesanan baru. Body: recipient_name, recipient_phone, shipping_address, payment_method, courier_code. */
+    /**
+     * Opsi pengiriman dengan tujuan opsional (Revisi 5/6).
+     * Bila destinationId null, parameter destination_id TIDAK dikirim (Retrofit menghilangkan query null),
+     * sehingga backend memakai tarif perkiraan/simulasi.
+     */
+    @GET("api/shipping/options")
+    Call<ResponseBody> getShippingOptions(@Query("destination_id") Integer destinationId);
+
+    /** Cari ID tujuan RajaOngkir (min. 3 karakter; maks. 10 hasil). 503 bila layanan tidak aktif. */
+    @GET("api/shipping/destinations")
+    Call<ResponseBody> searchDestinations(@Query("search") String search);
+
+    /** Checkout keranjang menjadi pesanan baru. Body: recipient_name, recipient_phone, shipping_address, payment_method, courier_code (+ destination_id, destination_label). */
     @Headers({"Content-Type: application/json", "Accept: application/json"})
     @POST("api/orders")
     Call<ResponseBody> createOrder(@Body Map<String, Object> body);

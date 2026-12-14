@@ -2,9 +2,15 @@ package com.mygadget.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -27,6 +33,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.mygadget.app.api.ApiClient;
 import com.mygadget.app.api.ApiService;
+import com.mygadget.app.models.ShippingDestination;
 import com.mygadget.app.models.ShippingOption;
 import com.mygadget.app.utils.ApiUtils;
 import com.mygadget.app.utils.InsetsHelper;
@@ -44,9 +51,11 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Layar Checkout (Tahap 6):
+ * Layar Checkout (Tahap 6, diperluas Revisi 6):
  * Memuat ulang isi keranjang dari server (GET api/cart), menampilkan ringkasan read-only,
- * form penerima + pilihan metode pembayaran simulasi, lalu membuat pesanan (POST api/orders).
+ * form penerima + metode pembayaran, pencarian kota tujuan RajaOngkir (opsional) dan
+ * opsi ongkir hibrida (asli bila tersedia, cadangan perkiraan bila tidak), lalu membuat
+ * pesanan (POST api/orders).
  */
 public class CheckoutActivity extends AppCompatActivity {
 
@@ -54,6 +63,11 @@ public class CheckoutActivity extends AppCompatActivity {
 
     public static final String EXTRA_CREATED_ORDER_ID = "extra_created_order_id";
     public static final String EXTRA_CONFLICT_MESSAGE = "extra_conflict_message";
+
+    /** Jeda setelah berhenti mengetik sebelum memanggil pencarian tujuan. */
+    private static final long DESTINATION_DEBOUNCE_MS = 500L;
+    /** Panjang minimal kata kunci pencarian tujuan (sama dengan aturan backend). */
+    private static final int DESTINATION_MIN_CHARS = 3;
 
     private enum UiState { LOADING, CONTENT, EMPTY, ERROR }
 
@@ -79,6 +93,17 @@ public class CheckoutActivity extends AppCompatActivity {
     private TextView tvShippingError;
     private View btnShippingRetry;
     private LinearLayout layoutShippingOptions;
+    private TextView tvShippingFallback;
+
+    private TextInputLayout tilDestination;
+    private TextInputEditText etDestination;
+    private TextView tvDestinationStatus;
+    private ProgressBar progressDestination;
+    private LinearLayout layoutDestinationResults;
+    private View layoutDestinationSelected;
+    private TextView tvDestinationSelected;
+    private MaterialButton btnDestinationChange;
+
     private TextInputLayout tilRecipientName;
     private TextInputLayout tilRecipientPhone;
     private TextInputLayout tilShippingAddress;
@@ -93,11 +118,19 @@ public class CheckoutActivity extends AppCompatActivity {
     private Call<ResponseBody> loadCartCall;
     private Call<ResponseBody> loadShippingCall;
     private Call<ResponseBody> createOrderCall;
+    private Call<ResponseBody> searchDestinationCall;
+
+    private final Handler destinationHandler = new Handler(Looper.getMainLooper());
+    private final Runnable destinationSearchRunnable = this::performDestinationSearch;
+    private boolean suppressDestinationWatcher = false;
 
     private final List<Map<String, Object>> cartItems = new ArrayList<>();
     private final List<ShippingOption> shippingOptions = new ArrayList<>();
+    private final List<ShippingDestination> destinationResults = new ArrayList<>();
     @Nullable
     private ShippingOption selectedShippingOption = null;
+    @Nullable
+    private ShippingDestination selectedDestination = null;
     private long cartSubtotal = 0L;
     private int totalWeightGram = 0;
     private boolean isShippingLoaded = false;
@@ -139,6 +172,17 @@ public class CheckoutActivity extends AppCompatActivity {
         tvShippingError = findViewById(R.id.tvShippingError);
         btnShippingRetry = findViewById(R.id.btnShippingRetry);
         layoutShippingOptions = findViewById(R.id.layoutShippingOptions);
+        tvShippingFallback = findViewById(R.id.tvShippingFallback);
+
+        tilDestination = findViewById(R.id.tilDestination);
+        etDestination = findViewById(R.id.etDestination);
+        tvDestinationStatus = findViewById(R.id.tvDestinationStatus);
+        progressDestination = findViewById(R.id.progressDestination);
+        layoutDestinationResults = findViewById(R.id.layoutDestinationResults);
+        layoutDestinationSelected = findViewById(R.id.layoutDestinationSelected);
+        tvDestinationSelected = findViewById(R.id.tvDestinationSelected);
+        btnDestinationChange = findViewById(R.id.btnDestinationChange);
+
         tilRecipientName = findViewById(R.id.tilRecipientName);
         tilRecipientPhone = findViewById(R.id.tilRecipientPhone);
         tilShippingAddress = findViewById(R.id.tilShippingAddress);
@@ -162,6 +206,8 @@ public class CheckoutActivity extends AppCompatActivity {
             btnShippingRetry.setOnClickListener(v -> loadShippingOptions());
         }
         btnPlaceOrder.setOnClickListener(v -> validateAndSubmitOrder());
+
+        setupDestinationSearch();
 
         updatePriceSummaryUi();
         loadCartSummary();
@@ -393,6 +439,225 @@ public class CheckoutActivity extends AppCompatActivity {
         updatePriceSummaryUi();
     }
 
+    // ---------------- PENCARIAN TUJUAN (GET api/shipping/destinations) ----------------
+
+    private void setupDestinationSearch() {
+        if (etDestination == null) return;
+
+        etDestination.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (suppressDestinationWatcher) return;
+                destinationHandler.removeCallbacks(destinationSearchRunnable);
+                String query = s != null ? s.toString().trim() : "";
+                if (query.length() < DESTINATION_MIN_CHARS) {
+                    cancelDestinationSearch();
+                    hideDestinationResults();
+                    if (tvDestinationStatus != null) {
+                        tvDestinationStatus.setText(R.string.checkout_destination_helper);
+                        tvDestinationStatus.setTextColor(ContextCompat.getColor(
+                                CheckoutActivity.this, R.color.text_secondary));
+                    }
+                    return;
+                }
+                destinationHandler.postDelayed(destinationSearchRunnable, DESTINATION_DEBOUNCE_MS);
+            }
+        });
+
+        etDestination.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                destinationHandler.removeCallbacks(destinationSearchRunnable);
+                performDestinationSearch();
+                return true;
+            }
+            return false;
+        });
+
+        if (btnDestinationChange != null) {
+            btnDestinationChange.setOnClickListener(v -> clearSelectedDestination());
+        }
+    }
+
+    private void cancelDestinationSearch() {
+        destinationHandler.removeCallbacks(destinationSearchRunnable);
+        if (searchDestinationCall != null) {
+            searchDestinationCall.cancel();
+            searchDestinationCall = null;
+        }
+        if (progressDestination != null) progressDestination.setVisibility(View.GONE);
+    }
+
+    private void performDestinationSearch() {
+        if (isFinishing() || isDestroyed() || apiService == null) return;
+        String query = etDestination != null && etDestination.getText() != null
+                ? etDestination.getText().toString().trim()
+                : "";
+        if (query.length() < DESTINATION_MIN_CHARS) return;
+
+        if (searchDestinationCall != null) {
+            searchDestinationCall.cancel();
+        }
+        if (progressDestination != null) progressDestination.setVisibility(View.VISIBLE);
+        hideDestinationResults();
+        if (tvDestinationStatus != null) {
+            tvDestinationStatus.setText(R.string.checkout_destination_searching);
+            tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
+
+        searchDestinationCall = apiService.searchDestinations(query);
+        searchDestinationCall.enqueue(new Callback<ResponseBody>() {
+            @Override
+            public void onResponse(@NonNull Call<ResponseBody> call, @NonNull Response<ResponseBody> response) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDestination != null) progressDestination.setVisibility(View.GONE);
+                if (response.code() == 401) return;
+
+                if (response.code() == 503) {
+                    showDestinationUnavailable();
+                    return;
+                }
+                if (!response.isSuccessful() || response.body() == null) {
+                    showDestinationUnavailable();
+                    return;
+                }
+
+                try {
+                    Map<String, Object> parsed = ApiUtils.readJson(response.body());
+                    List<ShippingDestination> results = new ArrayList<>();
+                    if (parsed != null && parsed.get("data") instanceof List) {
+                        for (Object obj : (List<?>) parsed.get("data")) {
+                            if (obj instanceof Map) {
+                                @SuppressWarnings("unchecked")
+                                ShippingDestination dest = ShippingDestination.fromMap((Map<String, Object>) obj);
+                                if (dest != null) results.add(dest);
+                            }
+                        }
+                    }
+                    renderDestinationResults(results);
+                } catch (Exception e) {
+                    if (BuildConfig.DEBUG) {
+                        Log.e(TAG, "Parsing hasil pencarian tujuan gagal: " + e.getMessage());
+                    }
+                    showDestinationUnavailable();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ResponseBody> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed() || call.isCanceled()) return;
+                if (progressDestination != null) progressDestination.setVisibility(View.GONE);
+                showDestinationUnavailable();
+            }
+        });
+    }
+
+    private void showDestinationUnavailable() {
+        hideDestinationResults();
+        if (tvDestinationStatus != null) {
+            tvDestinationStatus.setText(R.string.checkout_destination_unavailable);
+            tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.status_warning_text));
+        }
+    }
+
+    private void renderDestinationResults(List<ShippingDestination> results) {
+        destinationResults.clear();
+        destinationResults.addAll(results);
+
+        if (layoutDestinationResults == null) return;
+        layoutDestinationResults.removeAllViews();
+
+        if (results.isEmpty()) {
+            if (tvDestinationStatus != null) {
+                tvDestinationStatus.setText(R.string.checkout_destination_empty);
+                tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            }
+            layoutDestinationResults.setVisibility(View.GONE);
+            return;
+        }
+
+        if (tvDestinationStatus != null) {
+            tvDestinationStatus.setText(R.string.checkout_destination_helper);
+            tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (ShippingDestination dest : results) {
+            View row = inflater.inflate(R.layout.item_destination, layoutDestinationResults, false);
+            TextView tvLabel = row.findViewById(R.id.tvDestinationLabel);
+            tvLabel.setText(dest.getLabel());
+            row.setOnClickListener(v -> selectDestination(dest));
+            layoutDestinationResults.addView(row);
+        }
+        layoutDestinationResults.setVisibility(View.VISIBLE);
+    }
+
+    private void hideDestinationResults() {
+        if (layoutDestinationResults != null) {
+            layoutDestinationResults.removeAllViews();
+            layoutDestinationResults.setVisibility(View.GONE);
+        }
+    }
+
+    private void selectDestination(@NonNull ShippingDestination destination) {
+        selectedDestination = destination;
+        hideDestinationResults();
+        hideKeyboard();
+
+        if (tilDestination != null) tilDestination.setError(null);
+        if (tvDestinationStatus != null) {
+            tvDestinationStatus.setText(R.string.checkout_destination_helper);
+            tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
+
+        // Kosongkan kolom ketik, tampilkan kartu tujuan terpilih.
+        suppressDestinationWatcher = true;
+        if (etDestination != null) etDestination.setText("");
+        suppressDestinationWatcher = false;
+
+        if (tvDestinationSelected != null) {
+            tvDestinationSelected.setText(getString(R.string.checkout_destination_selected, destination.getLabel()));
+        }
+        if (layoutDestinationSelected != null) layoutDestinationSelected.setVisibility(View.VISIBLE);
+        if (tilDestination != null) tilDestination.setVisibility(View.GONE);
+
+        // Muat ulang opsi dengan tujuan baru; pilihan kurir lama otomatis dikosongkan.
+        loadShippingOptions();
+    }
+
+    private void clearSelectedDestination() {
+        selectedDestination = null;
+        if (layoutDestinationSelected != null) layoutDestinationSelected.setVisibility(View.GONE);
+        if (tilDestination != null) {
+            tilDestination.setVisibility(View.VISIBLE);
+            tilDestination.setError(null);
+        }
+        if (etDestination != null) etDestination.setText("");
+        if (tvDestinationStatus != null) {
+            tvDestinationStatus.setText(R.string.checkout_destination_helper);
+            tvDestinationStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
+        hideDestinationResults();
+        if (etDestination != null) etDestination.requestFocus();
+
+        // Kembali ke tarif perkiraan (tanpa tujuan).
+        loadShippingOptions();
+    }
+
+    private void hideKeyboard() {
+        if (etDestination == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(etDestination.getWindowToken(), 0);
+        }
+        etDestination.clearFocus();
+    }
+
     // ---------------- MUAT OPSI PENGIRIMAN (GET api/shipping/options) ----------------
 
     private void loadShippingOptions() {
@@ -407,11 +672,13 @@ public class CheckoutActivity extends AppCompatActivity {
         if (layoutShippingOptions != null) layoutShippingOptions.removeAllViews();
         if (layoutShippingLoading != null) layoutShippingLoading.setVisibility(View.VISIBLE);
         if (layoutShippingError != null) layoutShippingError.setVisibility(View.GONE);
+        if (tvShippingFallback != null) tvShippingFallback.setVisibility(View.GONE);
         if (tvCheckoutTotalWeight != null) tvCheckoutTotalWeight.setVisibility(View.GONE);
         updatePriceSummaryUi();
         updateSubmitButtonState();
 
-        loadShippingCall = apiService.getShippingOptions();
+        Integer destinationId = selectedDestination != null ? selectedDestination.getId() : null;
+        loadShippingCall = apiService.getShippingOptions(destinationId);
         loadShippingCall.enqueue(new Callback<ResponseBody>() {
             @Override
             @SuppressWarnings("unchecked")
@@ -477,7 +744,7 @@ public class CheckoutActivity extends AppCompatActivity {
                     shippingOptions.clear();
                     shippingOptions.addAll(loadedOptions);
 
-                    // Pilih otomatis opsi termurah
+                    // Pilih otomatis opsi termurah (daftar sudah berurutan dari server).
                     ShippingOption cheapest = shippingOptions.get(0);
                     for (int i = 1; i < shippingOptions.size(); i++) {
                         if (shippingOptions.get(i).getCost() < cheapest.getCost()) {
@@ -486,6 +753,13 @@ public class CheckoutActivity extends AppCompatActivity {
                     }
                     selectedShippingOption = cheapest;
                     isShippingLoaded = true;
+
+                    // Info cadangan: tujuan dipilih tetapi tarif asli tidak tersedia.
+                    String fallbackReason = ApiUtils.getString(data, "fallback_reason", "").trim();
+                    if (tvShippingFallback != null) {
+                        tvShippingFallback.setVisibility(
+                                fallbackReason.isEmpty() ? View.GONE : View.VISIBLE);
+                    }
 
                     if (tvCheckoutTotalWeight != null && totalWeightGram > 0) {
                         tvCheckoutTotalWeight.setText(getString(
@@ -541,6 +815,8 @@ public class CheckoutActivity extends AppCompatActivity {
             MaterialCardView card = itemView.findViewById(R.id.cardShippingOption);
             MaterialRadioButton rb = itemView.findViewById(R.id.rbShippingOption);
             TextView tvName = itemView.findViewById(R.id.tvShippingOptionName);
+            TextView tvBadge = itemView.findViewById(R.id.tvShippingOptionBadge);
+            TextView tvService = itemView.findViewById(R.id.tvShippingOptionService);
             TextView tvEstimate = itemView.findViewById(R.id.tvShippingOptionEstimate);
             TextView tvCost = itemView.findViewById(R.id.tvShippingOptionCost);
 
@@ -548,9 +824,25 @@ public class CheckoutActivity extends AppCompatActivity {
                     && selectedShippingOption.getCode().equals(option.getCode());
 
             tvName.setText(option.getName());
-            tvEstimate.setText(getString(R.string.checkout_shipping_estimate, option.getEstimateDays()));
+            tvEstimate.setText(getString(R.string.checkout_shipping_estimate,
+                    OrderStatusHelper.formatShippingEtd(option.getEstimateDays())));
             tvCost.setText(ApiUtils.formatRupiah(option.getCost()));
             rb.setChecked(isSelected);
+
+            String service = option.getService();
+            if (tvService != null) {
+                if (service != null && !service.isEmpty()) {
+                    tvService.setText(getString(R.string.checkout_shipping_service, service));
+                    tvService.setVisibility(View.VISIBLE);
+                } else {
+                    tvService.setVisibility(View.GONE);
+                }
+            }
+
+            // Label "Perkiraan" hanya untuk tarif simulasi.
+            if (tvBadge != null) {
+                tvBadge.setVisibility(option.isSimulasi() ? View.VISIBLE : View.GONE);
+            }
 
             card.setStrokeColor(isSelected ? colorSelectedStroke : colorDefaultStroke);
             card.setStrokeWidth(isSelected ? strokeSelectedPx : strokeDefaultPx);
@@ -597,6 +889,7 @@ public class CheckoutActivity extends AppCompatActivity {
         tilRecipientName.setError(null);
         tilRecipientPhone.setError(null);
         tilShippingAddress.setError(null);
+        if (tilDestination != null) tilDestination.setError(null);
 
         String name = etRecipientName.getText() != null ? etRecipientName.getText().toString().trim() : "";
         String phone = etRecipientPhone.getText() != null ? etRecipientPhone.getText().toString().trim() : "";
@@ -623,6 +916,12 @@ public class CheckoutActivity extends AppCompatActivity {
             return;
         }
 
+        // Opsi RajaOngkir (kode berformat "kurir:service") wajib disertai tujuan.
+        if (selectedShippingOption.getCode().contains(":") && selectedDestination == null) {
+            focusDestinationField(getString(R.string.checkout_destination_err_required));
+            return;
+        }
+
         String paymentMethod = resolveSelectedPaymentMethod();
         if (paymentMethod == null) {
             showInfoSnackbar(getString(R.string.checkout_err_payment));
@@ -630,6 +929,22 @@ public class CheckoutActivity extends AppCompatActivity {
         }
 
         submitOrder(name, phone, address, paymentMethod, selectedShippingOption.getCode());
+    }
+
+    private void focusDestinationField(@Nullable String message) {
+        if (tilDestination != null) {
+            tilDestination.setVisibility(View.VISIBLE);
+            if (message != null) tilDestination.setError(message);
+        }
+        if (layoutDestinationSelected != null) layoutDestinationSelected.setVisibility(View.GONE);
+        if (etDestination != null) {
+            etDestination.requestFocus();
+        }
+        if (scrollCheckout instanceof androidx.core.widget.NestedScrollView && tilDestination != null) {
+            final androidx.core.widget.NestedScrollView scroll = (androidx.core.widget.NestedScrollView) scrollCheckout;
+            final View target = tilDestination;
+            scroll.post(() -> scroll.smoothScrollTo(0, target.getTop()));
+        }
     }
 
     @Nullable
@@ -653,6 +968,10 @@ public class CheckoutActivity extends AppCompatActivity {
         body.put("shipping_address", address);
         body.put("payment_method", paymentMethod);
         body.put("courier_code", courierCode);
+        if (selectedDestination != null) {
+            body.put("destination_id", selectedDestination.getId());
+            body.put("destination_label", selectedDestination.getLabel());
+        }
 
         if (createOrderCall != null) {
             createOrderCall.cancel();
@@ -688,15 +1007,21 @@ public class CheckoutActivity extends AppCompatActivity {
                     setResult(RESULT_OK, result);
                     finish();
                 } else if (response.code() == 409) {
-                    // Stok tidak mencukupi / keranjang berubah -> tampilkan pesan jelas lalu kembali ke Keranjang
+                    // Ongkir tidak bisa diverifikasi / stok berubah / keranjang kosong.
+                    // Tampilkan pesan server, muat ulang opsi, dan kosongkan pilihan kurir.
                     Map<String, Object> error = ApiUtils.readError(response.errorBody());
                     String msg = ApiUtils.getString(error, "message",
-                            "Stok produk berubah atau tidak mencukupi. Sesuaikan jumlah di keranjang.");
-                    Toast.makeText(CheckoutActivity.this, msg, Toast.LENGTH_LONG).show();
-                    Intent result = new Intent();
-                    result.putExtra(EXTRA_CONFLICT_MESSAGE, msg);
-                    setResult(RESULT_CANCELED, result);
-                    finish();
+                            "Ongkir tidak bisa diverifikasi atau stok berubah. Silakan pilih ulang kurir.");
+                    showInfoSnackbar(msg);
+                    loadShippingOptions();
+                } else if (response.code() == 400) {
+                    Map<String, Object> error = ApiUtils.readError(response.errorBody());
+                    String msg = ApiUtils.errorMessage(error, "Data pesanan belum lengkap.");
+                    // Bila server menolak karena tujuan wajib, arahkan fokus ke kolom tujuan.
+                    if (msg.toLowerCase(java.util.Locale.US).contains("tujuan")) {
+                        focusDestinationField(msg);
+                    }
+                    showInfoSnackbar(msg);
                 } else {
                     Map<String, Object> error = ApiUtils.readError(response.errorBody());
                     String msg = ApiUtils.errorMessage(error, "Gagal membuat pesanan (HTTP " + response.code() + ")");
@@ -717,6 +1042,7 @@ public class CheckoutActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        destinationHandler.removeCallbacks(destinationSearchRunnable);
         if (loadCartCall != null) {
             loadCartCall.cancel();
             loadCartCall = null;
@@ -728,6 +1054,10 @@ public class CheckoutActivity extends AppCompatActivity {
         if (createOrderCall != null) {
             createOrderCall.cancel();
             createOrderCall = null;
+        }
+        if (searchDestinationCall != null) {
+            searchDestinationCall.cancel();
+            searchDestinationCall = null;
         }
         dismissSnackbar();
         super.onDestroy();
