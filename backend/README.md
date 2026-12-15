@@ -20,7 +20,8 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
    - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
    - `config/rajaongkir.php`: isi `api_key` Shipping Cost RajaOngkir (Komerce), set `enabled => true`, dan `origin_destination_id` (cari dengan `tools/rajaongkir_find_id.sh`); jangan pernah dimasukkan ke Git. Bila file ini tidak ada / `enabled` false, server otomatis memakai tarif simulasi.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`, `008_rajaongkir_up.sql`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan dari `001` sampai `008` (`001_skema_dasar.sql` untuk tabel dasar `users`, `products`, `favorites`, lalu `002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`, `008_rajaongkir_up.sql`).
+   Jalankan `001` lebih dulu karena `favorites` memiliki foreign key ke `users` dan `products`; migrasi `002`–`008` bergantung pada tabel dasar tersebut. Urutan tabel dan foreign key sudah disusun agar aman dijalankan berurutan.
 5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
@@ -72,6 +73,7 @@ backend/
 ├── docs/
 │   └── uploads.htaccess.example  # Dokumentasi proteksi direktori uploads/
 └── migrations/
+    ├── 001_skema_dasar.sql
     ├── 002_keranjang_checkout_up.sql
     ├── 002_keranjang_checkout_down.sql
     ├── 003_midtrans.sql
