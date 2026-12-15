@@ -4,7 +4,7 @@
 katalog dan belanja gadget berbasis Android. Repository ini memuat REST API PHP Native
 (`mysqli`) + JWT, migrasi database MariaDB/MySQL, skrip pengujian, PRD, diagram, desain UI,
 laporan, dan bahan presentasi. Kode aplikasi Android ada di repository terpisah:
-[anotheryanu/mygadget-android](https://github.com/anotheryanu/mygadget-android).
+[anotheryanu/mygadget-android](../android/README.md).
 
 > Proyek akademik mata kuliah **Pemrograman Mobile**, Program Studi Sistem dan Teknologi
 > Informasi, Fakultas Teknik dan Ilmu Komputer, Universitas Muhammadiyah Kotabumi (T.A. 2026).

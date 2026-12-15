@@ -1,0 +1,30 @@
+# Android / Gradle
+**/.gradle/
+**/build/
+**/.externalNativeBuild/
+**/.cxx/
+local.properties
+*.iml
+.idea/caches/
+.idea/libraries/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
+.DS_Store
+/captures/
+
+# Keystore dan file sensitif
+*.jks
+*.keystore
+**/.env
+**/.env.*
+**/config/database.php
+**/config/jwt.php
+**/config/midtrans.php
+**/config/rajaongkir.php
+
+# Backend runtime dan cache
+**/uploads/*
+*.log
+*.bak
+__pycache__/

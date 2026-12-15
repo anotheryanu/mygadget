@@ -10,7 +10,7 @@ mengelola produk, pengguna, pesanan, refund, dan melihat statistik penjualan.
 > Proyek akademik mata kuliah **Pemrograman Mobile**, Program Studi Sistem dan Teknologi
 > Informasi, Fakultas Teknik dan Ilmu Komputer, Universitas Muhammadiyah Kotabumi (T.A. 2026).
 > Repository ini berisi **kode aplikasi Android**; backend ada di
-> [anotheryanu/mygadget-backend](https://github.com/anotheryanu/mygadget-backend).
+> [folder backend](../backend/README.md).
 
 ---
 
@@ -110,7 +110,7 @@ Pengelompokannya sebagai berikut.
 **Prasyarat**
 - Android Studio (dengan JDK 11/17) dan Android SDK.
 - Backend MyGadget aktif dan dapat diakses dari ponsel/emulator
-  (lihat [repo backend](https://github.com/anotheryanu/mygadget-backend)).
+  (lihat [panduan backend](../backend/README.md)).
 - Ponsel fisik dan laptop **harus berada pada jaringan Wi-Fi yang sama**.
 
 **Langkah**
@@ -150,9 +150,8 @@ Tidak ada akun bawaan yang di-hardcode. Cara masuk:
 
 ## 7. Dokumentasi & Batasan
 
-- **PRD & dokumentasi lengkap** (endpoint, ERD, diagram) ada di
-  [repo backend](https://github.com/anotheryanu/mygadget-backend) (folder `prd/` dan
-  `documentation/`).
+- **Panduan backend dan daftar endpoint** tersedia di
+  [backend/README.md](../backend/README.md).
 - **Batasan jujur:**
   - Midtrans hanya mode **Sandbox** dan **tanpa webhook** — status pembayaran disinkronkan
     aktif lewat endpoint `payment-sync`.
