@@ -1,232 +1,140 @@
-# MyGadget — REST API, Pengujian & Dokumentasi
+# MyGadget REST API (Arsip Kode Backend)
 
-**Your Gadget, Our Priority** — arsip backend dan dokumentasi proyek **MyGadget**, aplikasi
-katalog dan belanja gadget berbasis Android. Repository ini memuat REST API PHP Native
-(`mysqli`) + JWT, migrasi database MariaDB/MySQL, skrip pengujian, PRD, diagram, desain UI,
-laporan, dan bahan presentasi. Kode aplikasi Android ada di repository terpisah:
-[anotheryanu/mygadget-android](https://github.com/anotheryanu/mygadget-android).
-
-> Proyek akademik mata kuliah **Pemrograman Mobile**, Program Studi Sistem dan Teknologi
-> Informasi, Fakultas Teknik dan Ilmu Komputer, Universitas Muhammadiyah Kotabumi (T.A. 2026).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (43 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
-## 1. Gambaran Sistem
+## 1. Persiapan Instalasi
 
-Aplikasi dibangun dengan **arsitektur tiga lapis**: klien Android berkomunikasi ke REST API
-PHP, lalu API membaca/menulis ke database MariaDB/MySQL. Autentikasi memakai **JWT (HS256)**,
-sedangkan pembayaran dan ongkos kirim memakai layanan pihak ketiga dalam mode uji.
-
-```text
-┌────────────────────┐   HTTP/JSON + JWT   ┌─────────────────────┐   mysqli   ┌──────────────┐
-│  Aplikasi Android  │ ──────────────────► │  REST API PHP Native │ ─────────► │ MariaDB/MySQL│
-│  (Java, Retrofit)  │ ◄────────────────── │  (index.php router)  │ ◄───────── │  `mygadget`  │
-└────────────────────┘                     └──────────┬──────────┘            └──────────────┘
-                                                     │ cURL
-                                     ┌───────────────┴────────────────┐
-                                     ▼                                ▼
-                          Midtrans Snap (Sandbox)          RajaOngkir / tarif cadangan
-```
-
-| Komponen | Keterangan |
-| :--- | :--- |
-| Klien Android | Java, Retrofit + Gson, sesi token terenkripsi (`EncryptedSharedPreferences`); **26 layar** (22 Activity mandiri + 4 Fragment tab). |
-| REST API | PHP Native tanpa framework, `mysqli`, router tunggal `backend/index.php` (**43 endpoint**). |
-| Keamanan | JWT HS256 + revalidasi peran dari database; kata sandi disimpan sebagai hash. |
-| Database | MariaDB/MySQL, **12 tabel** (3 tabel dasar dari migrasi `001` + 9 tabel dari migrasi `002`–`008`). |
-| Pembayaran | Midtrans Snap **Sandbox** lewat WebView; status dicocokkan manual via `payment-sync` (tanpa webhook). |
-| Ongkos kirim | **Mode hibrida**: tarif asli RajaOngkir bila aktif, jika tidak memakai tarif simulasi. |
-
-> Angka layar dihitung dari manifest Android yang berisi **23 Activity**. `MainActivity` hanya
-> menjadi wadah tab sehingga tidak dihitung sebagai layar; jadi **22 Activity mandiri + 4
-> Fragment tab = 26 layar**.
-
-Dokumentasi teknis backend yang lebih rinci ada di [`backend/README.md`](backend/README.md).
-
----
-
-## 2. Isi Repository
-
-| Folder | Isi |
-| :--- | :--- |
-| `backend/` | Kode REST API PHP (`index.php`, `api/`, `config/`, `docs/`, `migrations/`) + panduan teknis `README.md`. |
-| `backend/migrations/` | Migrasi SQL `001`–`008` (naik/turun): skema dasar, keranjang, checkout, Midtrans, riwayat status, ulasan, ongkir/resi, refund, dan cache RajaOngkir. |
-| `tests/` | 11 skrip uji terpadu + `run_all.sh`, ditambah pemeriksa dokumentasi dan uji live RajaOngkir. |
-| `tools/` | Utilitas operasional: `backup.sh` dan `rajaongkir_find_id.sh`. |
-| `documentation/` | Diagram Mermaid (`.mmd`): ERD, class diagram, use case, activity, dan sequence. |
-| `prd/` | `PRD-MyGadget.md` (kebutuhan produk, daftar endpoint, riwayat revisi) dan arsip versi lama. |
-| `design/` | Desain UI: `export/` berisi 22 gambar PNG + file `.fig`/`.pdf`, serta berkas proyek desain. |
-| `diagram/` | Ekspor gambar diagram (ERD, class diagram, use case) dalam PNG. |
-| `laporan/` | Dokumen laporan perancangan sistem (`.docx`) beserta diagram tambahan. |
-| `presentation/` | Bahan presentasi (`.pptx`) dan naskah presentasi (`.md`). |
-| `prompts/` | Catatan prompt/revisi internal selama pengembangan. |
-
----
-
-## 3. Ringkasan API
-
-Total **43 endpoint** (dihitung dari `backend/index.php`), dikelompokkan per modul berikut.
-Daftar lengkap beserta parameter dan contoh respons ada di
-[`prd/PRD-MyGadget.md`](prd/PRD-MyGadget.md) dan [`backend/README.md`](backend/README.md).
-
-| Modul | Jumlah | Tingkat akses |
-| :--- | :---: | :--- |
-| Autentikasi (registrasi, login) | 2 | Publik |
-| Katalog produk (daftar, detail) | 2 | Publik |
-| Kelola produk (CRUD + unggah foto) | 4 | Admin |
-| Favorit (wishlist) | 3 | Pengguna |
-| Profil | 2 | Pengguna |
-| Kelola pengguna (peran, hapus) | 3 | Admin |
-| Keranjang | 4 | Pengguna |
-| Pesanan & pembayaran (termasuk Midtrans) | 8 | Pengguna (pemilik) |
-| Ulasan produk | 4 | Publik (baca) / Pengguna (tulis) |
-| Kelola pesanan (admin, status, resi) | 2 | Admin |
-| Statistik penjualan | 1 | Admin |
-| Ongkos kirim (opsi & cari tujuan) | 2 | Pengguna |
-| Refund (ajukan, lihat, proses admin) | 6 | Pengguna / Admin |
-| **Total** | **43** | |
-
----
-
-## 4. Basis Data (12 Tabel)
-
-Skema aktual terdiri atas **12 tabel**. Tiga tabel dasar (`users`, `products`, `favorites`)
-dibuat oleh migrasi `001_skema_dasar.sql`, sedangkan sembilan tabel lain dibuat oleh migrasi
-`002`–`008`.
-
-| Tabel | Fungsi |
-| :--- | :--- |
-| `users` | Akun pengguna: email unik, kata sandi ter-hash, peran `user`/`admin`. |
-| `products` | Katalog produk: harga, stok, kategori, merek, spesifikasi JSON, berat (gram), gambar. |
-| `favorites` | Relasi pengguna–produk favorit (wishlist). |
-| `cart_items` | Item keranjang per pengguna (unik per produk, jumlah minimal 1). |
-| `orders` | Pesanan: kode, total, metode bayar, status, data penerima, ongkir, resi, kolom Midtrans. |
-| `order_items` | Rincian produk per pesanan (snapshot harga & jumlah). |
-| `order_status_history` | Riwayat/timeline perubahan status pesanan. |
-| `reviews` | Ulasan & rating terverifikasi (satu ulasan per produk per pembeli). |
-| `couriers` | Daftar kurir aktif beserta tarif dasar untuk perhitungan ongkir. |
-| `refunds` | Pengajuan pengembalian dana per pesanan beserta status dan catatan admin. |
-| `refund_items` | Rincian produk yang diajukan refund beserta jumlah dan nominalnya. |
-| `rajaongkir_cache` | Cache hasil pencarian tujuan RajaOngkir (berlaku 24 jam). |
-
-Diagram relasi: [`documentation/erd.mmd`](documentation/erd.mmd) (Mermaid) dan
-[`diagram/erd.png`](diagram/erd.png) (gambar).
-
----
-
-## 5. Cara Memasang (Ubuntu, Apache, PHP, MariaDB)
-
-1. **Prasyarat**: Apache dengan `mod_rewrite` + `AllowOverride All`, PHP dengan ekstensi
-   `mysqli` dan `curl`, serta MariaDB/MySQL.
-2. **Salin backend ke webroot**:
+1. Salin seluruh isi folder ini ke webroot Apache (misalnya `/var/www/html/mygadget-api/`).
+2. Pastikan modul Apache `mod_rewrite`, `AllowOverride All`, serta ekstensi PHP `mysqli` dan `curl` aktif.
+3. Buat file konfigurasi dari template placeholder (lalu isi sesuai lingkungan server Anda):
    ```bash
-   cp -r backend /var/www/html/mygadget-api
-   ```
-3. **Buat database** `mygadget` (lewat `mysql`/phpMyAdmin) dengan pengguna database
-   khusus; jangan memakai akun `root` untuk aplikasi.
-4. **Jalankan migrasi berurutan** `001` sampai `008` (migrasi `001` membuat tabel dasar
-   `users`, `products`, `favorites`; tabel `favorites` butuh tabel `users` dan `products`
-   sehingga urutannya wajib dijaga):
-   ```bash
-   for f in 001_skema_dasar 002_keranjang_checkout_up 003_midtrans 004_status_history_up \
-            005_reviews_up 006_ongkir_resi_up 007_refund_up 008_rajaongkir_up; do
-     mysql -u <user-db> -p mygadget < backend/migrations/$f.sql
-   done
-   ```
-5. **Buat file konfigurasi** dari template placeholder, lalu isi sesuai lingkungan server
-   (jangan menaruh nilai asli di Git):
-   ```bash
-   cd /var/www/html/mygadget-api
-   cp config/database.example.php  config/database.php
-   cp config/jwt.example.php       config/jwt.php
-   cp config/midtrans.example.php  config/midtrans.php
+   cp config/database.example.php config/database.php
+   cp config/jwt.example.php config/jwt.php
+   cp config/midtrans.example.php config/midtrans.php
    cp config/rajaongkir.example.php config/rajaongkir.php
    ```
-   Isi kredensial database, `JWT_SECRET`, Server Key Midtrans Sandbox, dan kunci API
-   RajaOngkir pada file masing-masing. Bila `rajaongkir.php` kosong atau dinonaktifkan,
-   server otomatis memakai **tarif simulasi**. Sesuaikan juga `APP_BASE_URL` (atau variabel
-   lingkungan `MYGADGET_BASE_URL`) dengan alamat publik, mis. `http://IP-LAPTOP/mygadget-api`.
-6. **Siapkan folder unggahan** (jalankan dengan hak administrator, mis. `sudo`):
+   - `config/database.php`: isi host, nama database, username, dan password MariaDB/MySQL.
+   - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
+   - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
+   - `config/rajaongkir.php`: isi `api_key` Shipping Cost RajaOngkir (Komerce), set `enabled => true`, dan `origin_destination_id` (cari dengan `tools/rajaongkir_find_id.sh`); jangan pernah dimasukkan ke Git. Bila file ini tidak ada / `enabled` false, server otomatis memakai tarif simulasi.
+   - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan dari `001` sampai `008` (`001_skema_dasar.sql` untuk tabel dasar `users`, `products`, `favorites`, lalu `002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`, `008_rajaongkir_up.sql`).
+   Jalankan `001` lebih dulu karena `favorites` memiliki foreign key ke `users` dan `products`; migrasi `002`–`008` bergantung pada tabel dasar tersebut. Urutan tabel dan foreign key sudah disusun agar aman dijalankan berurutan.
+5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
-   mkdir -p /var/www/html/mygadget-api/uploads/products /var/www/html/mygadget-api/uploads/refunds
-   chown -R www-data:www-data /var/www/html/mygadget-api/uploads
-   chmod -R 775 /var/www/html/mygadget-api/uploads
-   cp /var/www/html/mygadget-api/docs/uploads.htaccess.example /var/www/html/mygadget-api/uploads/.htaccess
+   sudo mkdir -p /var/www/html/mygadget-api/uploads/products
+   sudo chown -R www-data:www-data /var/www/html/mygadget-api/uploads
+   sudo chmod -R 775 /var/www/html/mygadget-api/uploads
+   sudo cp docs/uploads.htaccess.example /var/www/html/mygadget-api/uploads/.htaccess
+   sudo chown root:www-data /var/www/html/mygadget-api/uploads/.htaccess
+   sudo chmod 644 /var/www/html/mygadget-api/uploads/.htaccess
    ```
-7. **Uji dari browser**: buka `http://IP-LAPTOP/mygadget-api/api/products` — bila JSON
-   katalog muncul, API sudah berjalan.
 
 ---
 
-## 6. Pengujian
+## 2. Struktur Folder
 
-Seluruh uji terpadu dijalankan dengan satu perintah (butuh backend aktif dan akun uji
-sementara yang dibuat lalu dihapus otomatis):
-
-```bash
-./tests/run_all.sh
-# opsional dengan alamat lain:
-./tests/run_all.sh http://IP-LAPTOP/mygadget-api
+```text
+backend/
+├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
+├── index.php                     # Router utama 43 endpoint REST API
+├── README.md                     # Panduan persiapan & daftar endpoint
+├── api/
+│   ├── admin/orders/             # index.php, update_status.php
+│   ├── admin/refunds/            # index.php, update.php (daftar & proses refund admin)
+│   ├── admin/stats/              # index.php (hanya baca, statistik penjualan)
+│   ├── auth/                     # login.php, register.php
+│   ├── cart/                     # index.php, store.php, update.php, delete.php
+│   ├── favorites/                # index.php, store.php, delete.php
+│   ├── orders/                   # index.php, store.php, show.php, pay.php, cancel.php, midtrans.php, payment_sync.php, complete.php, refund_store.php
+│   ├── products/                 # index.php, show.php, store.php, update.php, delete.php, upload.php
+│   ├── profile/                  # show.php, update.php
+│   ├── refunds/                  # evidence.php, index.php, show.php
+│   ├── reviews/                  # index.php, store.php, update.php, delete.php
+│   ├── shipping/                 # options.php (ongkir simulasi/RajaOngkir), destinations.php (cari ID tujuan)
+│   └── users/                    # index.php, update_role.php, delete.php
+├── config/
+│   ├── .htaccess                 # Require all denied
+│   ├── app.php                   # APP_BASE_URL + helper path relatif image_url
+│   ├── auth.php                  # Middleware verifikasi JWT + revalidasi role dari DB
+│   ├── database.example.php      # Template koneksi mysqli (tanpa kredensial)
+│   ├── jwt.example.php           # Template helper JWT HS256 (tanpa secret)
+│   ├── midtrans.example.php      # Template konfigurasi Midtrans Sandbox (tanpa Server Key)
+│   ├── midtrans_helper.php       # Helper cURL Midtrans Snap & Status API
+│   ├── rajaongkir.example.php    # Template konfigurasi RajaOngkir (tanpa API key)
+│   ├── rajaongkir_helper.php     # Helper cURL RajaOngkir, parser murni & cache tujuan 24 jam
+│   ├── orders.php                # Helper bersama format & detail pesanan (+ refund_info)
+│   ├── refunds.php               # Helper refund per produk, validasi bukti & batas 7 hari
+│   ├── response.php              # Helper format respons JSON standar
+│   ├── reviews.php               # Helper ulasan, validasi rating, & agregasi statistik
+│   └── shipping.php              # Helper kurir aktif, rumus ongkir, validasi berat & resi
+├── docs/
+│   └── uploads.htaccess.example  # Dokumentasi proteksi direktori uploads/
+└── migrations/
+    ├── 001_skema_dasar.sql
+    ├── 002_keranjang_checkout_up.sql
+    ├── 002_keranjang_checkout_down.sql
+    ├── 003_midtrans.sql
+    ├── 004_status_history_up.sql
+    ├── 004_status_history_down.sql
+    ├── 005_reviews_up.sql
+    ├── 005_reviews_down.sql
+    ├── 006_ongkir_resi_up.sql
+    ├── 006_ongkir_resi_down.sql
+    ├── 007_refund_up.sql
+    ├── 007_refund_down.sql
+    ├── 008_rajaongkir_up.sql
+    └── 008_rajaongkir_down.sql
 ```
 
-| No | Skrip | Fokus |
-| :-: | :--- | :--- |
-| 1 | `verify_docs.py` | Konsistensi dokumen (angka endpoint/tabel/layar). |
-| 2 | `security_check.sh` | Autentikasi, otorisasi peran, dan validasi input. |
-| 3 | `cart_orders_check.sh` | Keranjang dan alur pembuatan pesanan. |
-| 4 | `midtrans_check.sh` | Pembuatan Snap dan sinkronisasi pembayaran. |
-| 5 | `admin_orders_check.sh` | Pengelolaan pesanan oleh admin. |
-| 6 | `status_history_check.sh` | Timeline riwayat status pesanan. |
-| 7 | `reviews_check.sh` | Ulasan terverifikasi pembelian. |
-| 8 | `admin_stats_check.sh` | Statistik penjualan. |
-| 9 | `shipping_check.sh` | Ongkir, kurir, dan nomor resi. |
-| 10 | `refund_check.sh` | Pengajuan dan pemrosesan refund. |
-| 11 | `rajaongkir_check.sh` | Perilaku tarif cadangan (simulasi, tanpa kuota). |
-
-**Hasil terakhir:** **348 LULUS / 0 gagal / 0 lewati** dari **11 skrip**. Pengujian bersifat
-*self-cleaning*: data sementara yang dibuat akan dihapus lagi di akhir, sehingga data demo
-tidak terganggu.
-
-> `tests/rajaongkir_live_check.sh` (5 kasus) memanggil RajaOngkir **asli** sehingga memakai
-> kuota API. Skrip ini **tidak** termasuk `run_all.sh` dan dijalankan manual hanya bila perlu.
-
 ---
 
-## 7. Tampilan Antarmuka (Desain)
+## 3. Daftar 43 Endpoint REST API
 
-Gambar di bawah adalah **desain UI (mockup)**, bukan tangkapan layar aplikasi yang berjalan.
-Berkas lengkap ada di `design/export/` (22 gambar PNG, plus `MyGadget-Desain-UI.fig` dan
-`MyGadget-Desain-UI.pdf`).
-
-| Home | Katalog | Checkout |
-| :---: | :---: | :---: |
-| ![Desain Home](design/export/04-home.png) | ![Desain Katalog](design/export/05-katalog.png) | ![Desain Checkout](design/export/14-checkout.png) |
-
-| Detail Pesanan | Kelola Produk (Admin) | Statistik (Admin) |
-| :---: | :---: | :---: |
-| ![Desain Detail Pesanan](design/export/16-detail-pesanan.png) | ![Desain Kelola Produk](design/export/10-kelola-produk.png) | ![Desain Statistik](design/export/22-admin-statistik.png) |
-
----
-
-## 8. Batasan dan Rencana Pengembangan
-
-**Batasan saat ini**
-- Midtrans hanya **Sandbox** dan **tanpa webhook**; status pembayaran disinkronkan manual.
-- Ongkir memakai **tarif cadangan (simulasi)** bila RajaOngkir tidak aktif; nilainya perkiraan.
-- **Refund disimulasikan** — persetujuan admin tidak mengubah stok maupun status pesanan.
-- **Nomor resi diisi manual** oleh admin dan belum terhubung ke API ekspedisi.
-
-**Rencana pengembangan**
-- Menambahkan webhook Midtrans agar status pembayaran otomatis.
-- Integrasi API ekspedisi untuk nomor resi dan pelacakan otomatis.
-- Refund yang benar-benar mengubah stok/status pesanan.
-- Notifikasi push untuk perubahan status pesanan dan refund.
-
----
-
-## 9. Penulis
-
-- **Yanuar Putra Setiawan**
-- Program Studi Sistem dan Teknologi Informasi
-- Fakultas Teknik dan Ilmu Komputer, Universitas Muhammadiyah Kotabumi
-- Mata Kuliah: Pemrograman Mobile (T.A. 2026)
+| No | Method | Endpoint | Handler | Akses |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | `POST` | `/api/register` | `api/auth/register.php` | Publik |
+| 2 | `POST` | `/api/login` | `api/auth/login.php` | Publik |
+| 3 | `GET` | `/api/products` | `api/products/index.php` | Publik (pagination, `search`, `category`, `brand`, `in_stock`, `sort`) |
+| 4 | `GET` | `/api/products/{id}` | `api/products/show.php` | Publik |
+| 5 | `POST` | `/api/products` | `api/products/store.php` | Admin (JWT) |
+| 6 | `PUT` | `/api/products/{id}` | `api/products/update.php` | Admin (JWT) |
+| 7 | `DELETE` | `/api/products/{id}` | `api/products/delete.php` | Admin (JWT) |
+| 8 | `POST` | `/api/uploads` | `api/products/upload.php` | Admin (JWT, multipart field `image`, maks. 2 MB) |
+| 9 | `GET` | `/api/favorites` | `api/favorites/index.php` | User/Admin (JWT) |
+| 10 | `POST` | `/api/favorites` | `api/favorites/store.php` | User/Admin (JWT) |
+| 11 | `DELETE` | `/api/favorites/{id}` | `api/favorites/delete.php` | User/Admin (JWT) |
+| 12 | `GET` | `/api/profile` | `api/profile/show.php` | User/Admin (JWT) |
+| 13 | `PUT` | `/api/profile` | `api/profile/update.php` | User/Admin (JWT) |
+| 14 | `GET` | `/api/users` | `api/users/index.php` | Admin (JWT, pagination, `search`, `role`) |
+| 15 | `PUT` | `/api/users/{id}/role` | `api/users/update_role.php` | Admin (JWT, proteksi self-edit 403) |
+| 16 | `DELETE` | `/api/users/{id}` | `api/users/delete.php` | Admin (JWT, proteksi self-delete 403) |
+| 17 | `GET` | `/api/cart` | `api/cart/index.php` | User/Admin (JWT) |
+| 18 | `POST` | `/api/cart` | `api/cart/store.php` | User/Admin (JWT) |
+| 19 | `PUT` | `/api/cart/{id}` | `api/cart/update.php` | User/Admin (JWT) |
+| 20 | `DELETE` | `/api/cart/{id}` | `api/cart/delete.php` | User/Admin (JWT) |
+| 21 | `POST` | `/api/orders` | `api/orders/store.php` | User/Admin (JWT, checkout transaksional, wajib `courier_code`, hitung ongkir di server) |
+| 22 | `GET` | `/api/orders` | `api/orders/index.php` | User/Admin (JWT, daftar pesanan sendiri + `shipping_cost`, `tracking_number`) |
+| 23 | `GET` | `/api/orders/{id}` | `api/orders/show.php` | Pemilik / Admin (JWT, detail + snapshot ongkir, resi, `shipped_at`, timeline) |
+| 24 | `POST` | `/api/orders/{id}/pay` | `api/orders/pay.php` | Pemilik (JWT, bayar simulasi) |
+| 25 | `POST` | `/api/orders/{id}/cancel` | `api/orders/cancel.php` | Pemilik (JWT, batal + restock + best-effort Midtrans cancel) |
+| 26 | `POST` | `/api/orders/{id}/midtrans` | `api/orders/midtrans.php` | Pemilik (JWT, buat/reuse Snap `redirect_url` Sandbox + item `Ongkos Kirim`) |
+| 27 | `POST` | `/api/orders/{id}/payment-sync` | `api/orders/payment_sync.php` | Pemilik (JWT, cek Midtrans Status API & cocokkan nominal `total_price`) |
+| 28 | `GET` | `/api/admin/orders` | `api/admin/orders/index.php` | Admin (JWT, semua pesanan + `items[]`, `shipping_cost`, `tracking_number`, info pelanggan) |
+| 29 | `PUT` | `/api/admin/orders/{id}/status` | `api/admin/orders/update_status.php` | Admin (JWT, maju 1 langkah: `dibayar→dikirim→selesai`; wajib `tracking_number` saat `dikirim`) |
+| 30 | `POST` | `/api/orders/{id}/complete` | `api/orders/complete.php` | Pemilik (JWT, konfirmasi "Pesanan Diterima": `dikirim→selesai`) |
+| 31 | `GET` | `/api/products/{id}/reviews` | `api/reviews/index.php` | Publik (JWT opsional untuk `is_mine`, `can_review`, `my_review`) |
+| 32 | `POST` | `/api/products/{id}/reviews` | `api/reviews/store.php` | Pembeli terverifikasi (`orders.status = selesai`, JWT) |
+| 33 | `PUT` | `/api/reviews/{id}` | `api/reviews/update.php` | Pemilik ulasan (JWT) |
+| 34 | `DELETE` | `/api/reviews/{id}` | `api/reviews/delete.php` | Pemilik ulasan atau Admin (JWT) |
+| 35 | `GET` | `/api/admin/stats` | `api/admin/stats/index.php` | Admin (JWT, hanya baca; query `days=7\|30`) |
+| 36 | `GET` | `/api/shipping/options` | `api/shipping/options.php` | User/Admin (JWT, hitung ongkir dari isi keranjang; query opsional `destination_id` untuk ongkir asli RajaOngkir, cadangan simulasi) |
+| 37 | `POST` | `/api/refunds/evidence` | `api/refunds/evidence.php` | User/Admin (JWT, unggah foto bukti JPG/PNG/WebP maks. 2 MB ke `uploads/refunds/`) |
+| 38 | `POST` | `/api/orders/{id}/refunds` | `api/orders/refund_store.php` | Pemilik (JWT, ajukan refund per produk pada pesanan `selesai` ≤ 7 hari) |
+| 39 | `GET` | `/api/refunds` | `api/refunds/index.php` | User/Admin (JWT, daftar refund milik sendiri + pagination & filter `status`) |
+| 40 | `GET` | `/api/refunds/{id}` | `api/refunds/show.php` | Pemilik / Admin (JWT, detail refund + `items[]` + `evidence_url` absolut) |
+| 41 | `GET` | `/api/admin/refunds` | `api/admin/refunds/index.php` | Admin (JWT, semua refund + filter `status`, `search`, pagination) |
+| 42 | `PUT` | `/api/admin/refunds/{id}` | `api/admin/refunds/update.php` | Admin (JWT, `action: setuju\|tolak`, wajib `admin_note` ≥ 5 karakter saat `tolak`) |
+| 43 | `GET` | `/api/shipping/destinations` | `api/shipping/destinations.php` | User/Admin (JWT, cari ID tujuan RajaOngkir; query `search` min. 3 karakter, maks. 10 hasil, cache 24 jam; 503 bila API tidak aktif) |

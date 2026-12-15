@@ -1,15 +1,16 @@
 # File sensitif, cadangan, dan cache
 *.sql
-!backend/migrations/*.sql
+!migrations/*.sql
 *.env
+.env
 .env.*
 *.log
 *.bak
 __pycache__/
 
-# Konfigurasi rahasia & folder upload backend
-backend/uploads/
-backend/config/database.php
-backend/config/jwt.php
-backend/config/midtrans.php
-backend/config/rajaongkir.php
+# Konfigurasi rahasia dan folder upload
+uploads/
+config/database.php
+config/jwt.php
+config/midtrans.php
+config/rajaongkir.php
