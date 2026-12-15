@@ -1,6 +1,6 @@
 # MyGadget REST API (Arsip Kode Backend)
 
-Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (42 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
+Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadget** (43 endpoint, tanpa kredensial database, tanpa JWT secret, tanpa Server Key Midtrans, dan tanpa file gambar hasil unggahan).
 
 ---
 
@@ -13,12 +13,14 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
    cp config/database.example.php config/database.php
    cp config/jwt.example.php config/jwt.php
    cp config/midtrans.example.php config/midtrans.php
+   cp config/rajaongkir.example.php config/rajaongkir.php
    ```
    - `config/database.php`: isi host, nama database, username, dan password MariaDB/MySQL.
    - `config/jwt.php`: isi `JWT_SECRET` dengan string acak minimal 32 karakter.
    - `config/midtrans.php`: isi `server_key` Sandbox Midtrans (berawalan `SB-Mid-server-`); jangan pernah dimasukkan ke Git.
+   - `config/rajaongkir.php`: isi `api_key` Shipping Cost RajaOngkir (Komerce), set `enabled => true`, dan `origin_destination_id` (cari dengan `tools/rajaongkir_find_id.sh`); jangan pernah dimasukkan ke Git. Bila file ini tidak ada / `enabled` false, server otomatis memakai tarif simulasi.
    - `config/app.php`: sesuaikan `APP_BASE_URL` atau set environment variable `MYGADGET_BASE_URL` (dipakai untuk membentuk URL absolut dari path relatif `uploads/products/...`).
-4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`).
+4. Jalankan migrasi SQL di folder `migrations/` secara berurutan (`002_keranjang_checkout_up.sql`, `003_midtrans.sql`, `004_status_history_up.sql`, `005_reviews_up.sql`, `006_ongkir_resi_up.sql`, `007_refund_up.sql`, `008_rajaongkir_up.sql`).
 5. Buat folder `uploads/products/` (tidak ikut dalam arsip), ubah kepemilikannya ke `www-data`, dan pasang `.htaccess` dari template dokumentasi:
    ```bash
    sudo mkdir -p /var/www/html/mygadget-api/uploads/products
@@ -36,7 +38,7 @@ Arsip kode sumber PHP Native (`mysqli`) REST API untuk aplikasi Android **MyGadg
 ```text
 backend/
 ├── .htaccess                     # Front-controller rewrite & proteksi config/api/uploads
-├── index.php                     # Router utama 42 endpoint REST API
+├── index.php                     # Router utama 43 endpoint REST API
 ├── README.md                     # Panduan persiapan & daftar endpoint
 ├── api/
 │   ├── admin/orders/             # index.php, update_status.php
@@ -50,7 +52,7 @@ backend/
 │   ├── profile/                  # show.php, update.php
 │   ├── refunds/                  # evidence.php, index.php, show.php
 │   ├── reviews/                  # index.php, store.php, update.php, delete.php
-│   ├── shipping/                 # options.php (hitung kurir & ongkir simulasi)
+│   ├── shipping/                 # options.php (ongkir simulasi/RajaOngkir), destinations.php (cari ID tujuan)
 │   └── users/                    # index.php, update_role.php, delete.php
 ├── config/
 │   ├── .htaccess                 # Require all denied
@@ -60,6 +62,8 @@ backend/
 │   ├── jwt.example.php           # Template helper JWT HS256 (tanpa secret)
 │   ├── midtrans.example.php      # Template konfigurasi Midtrans Sandbox (tanpa Server Key)
 │   ├── midtrans_helper.php       # Helper cURL Midtrans Snap & Status API
+│   ├── rajaongkir.example.php    # Template konfigurasi RajaOngkir (tanpa API key)
+│   ├── rajaongkir_helper.php     # Helper cURL RajaOngkir, parser murni & cache tujuan 24 jam
 │   ├── orders.php                # Helper bersama format & detail pesanan (+ refund_info)
 │   ├── refunds.php               # Helper refund per produk, validasi bukti & batas 7 hari
 │   ├── response.php              # Helper format respons JSON standar
@@ -78,12 +82,14 @@ backend/
     ├── 006_ongkir_resi_up.sql
     ├── 006_ongkir_resi_down.sql
     ├── 007_refund_up.sql
-    └── 007_refund_down.sql
+    ├── 007_refund_down.sql
+    ├── 008_rajaongkir_up.sql
+    └── 008_rajaongkir_down.sql
 ```
 
 ---
 
-## 3. Daftar 42 Endpoint REST API
+## 3. Daftar 43 Endpoint REST API
 
 | No | Method | Endpoint | Handler | Akses |
 | :-: | :--- | :--- | :--- | :--- |
@@ -122,10 +128,11 @@ backend/
 | 33 | `PUT` | `/api/reviews/{id}` | `api/reviews/update.php` | Pemilik ulasan (JWT) |
 | 34 | `DELETE` | `/api/reviews/{id}` | `api/reviews/delete.php` | Pemilik ulasan atau Admin (JWT) |
 | 35 | `GET` | `/api/admin/stats` | `api/admin/stats/index.php` | Admin (JWT, hanya baca; query `days=7\|30`) |
-| 36 | `GET` | `/api/shipping/options` | `api/shipping/options.php` | User/Admin (JWT, hitung kurir aktif & ongkir simulasi dari isi keranjang) |
+| 36 | `GET` | `/api/shipping/options` | `api/shipping/options.php` | User/Admin (JWT, hitung ongkir dari isi keranjang; query opsional `destination_id` untuk ongkir asli RajaOngkir, cadangan simulasi) |
 | 37 | `POST` | `/api/refunds/evidence` | `api/refunds/evidence.php` | User/Admin (JWT, unggah foto bukti JPG/PNG/WebP maks. 2 MB ke `uploads/refunds/`) |
 | 38 | `POST` | `/api/orders/{id}/refunds` | `api/orders/refund_store.php` | Pemilik (JWT, ajukan refund per produk pada pesanan `selesai` ≤ 7 hari) |
 | 39 | `GET` | `/api/refunds` | `api/refunds/index.php` | User/Admin (JWT, daftar refund milik sendiri + pagination & filter `status`) |
 | 40 | `GET` | `/api/refunds/{id}` | `api/refunds/show.php` | Pemilik / Admin (JWT, detail refund + `items[]` + `evidence_url` absolut) |
 | 41 | `GET` | `/api/admin/refunds` | `api/admin/refunds/index.php` | Admin (JWT, semua refund + filter `status`, `search`, pagination) |
 | 42 | `PUT` | `/api/admin/refunds/{id}` | `api/admin/refunds/update.php` | Admin (JWT, `action: setuju\|tolak`, wajib `admin_note` ≥ 5 karakter saat `tolak`) |
+| 43 | `GET` | `/api/shipping/destinations` | `api/shipping/destinations.php` | User/Admin (JWT, cari ID tujuan RajaOngkir; query `search` min. 3 karakter, maks. 10 hasil, cache 24 jam; 503 bila API tidak aktif) |

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../config/response.php';
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/orders.php';
 require_once __DIR__ . '/../../config/shipping.php';
+require_once __DIR__ . '/../../config/rajaongkir_helper.php';
 
 $payload = requireAuth();
 $userId  = (int)$payload['sub'];
@@ -53,10 +54,43 @@ if (!in_array($paymentMethod, MG_PAYMENT_METHODS, true)) {
 $courierCodeRaw = isset($input['courier_code']) && is_string($input['courier_code'])
     ? strtolower(trim($input['courier_code']))
     : '';
+
+// destination_id (opsional, integer positif) & destination_label (opsional, informasi saja)
+$destinationId = 0;
+if (isset($input['destination_id']) && $input['destination_id'] !== '' && $input['destination_id'] !== null) {
+    $rawDest = $input['destination_id'];
+    if (is_int($rawDest)) {
+        $destinationId = $rawDest;
+    } elseif (is_string($rawDest) && preg_match('/^[0-9]+$/', trim($rawDest))) {
+        $destinationId = (int)trim($rawDest);
+    } else {
+        $destinationId = -1; // menandai nilai tidak valid
+    }
+}
+$destinationLabel = isset($input['destination_label']) && is_string($input['destination_label'])
+    ? trim($input['destination_label'])
+    : '';
+if (mb_strlen($destinationLabel, 'UTF-8') > 255) {
+    $destinationLabel = mb_substr($destinationLabel, 0, 255, 'UTF-8');
+}
+
+// Format RajaOngkir "<kurir>:<service>" bila courier_code mengandung titik dua.
+$isRajaOngkirOption = (strpos($courierCodeRaw, ':') !== false);
+
 $courier = null;
 if ($courierCodeRaw === '') {
     $errors['courier_code'] = 'Kurir pengiriman wajib dipilih';
+} elseif ($isRajaOngkirOption) {
+    // Opsi RajaOngkir: wajib destination_id yang valid.
+    if ($destinationId === -1) {
+        $errors['destination_id'] = 'destination_id tidak valid';
+    } elseif ($destinationId <= 0) {
+        $errors['destination_id'] = 'destination_id wajib diisi untuk opsi RajaOngkir';
+    }
 } else {
+    if ($destinationId === -1) {
+        $errors['destination_id'] = 'destination_id tidak valid';
+    }
     $courier = mg_find_active_courier($conn, $courierCodeRaw);
     if ($courier === null) {
         $errors['courier_code'] = 'Kurir pengiriman tidak valid atau tidak aktif';
@@ -123,12 +157,53 @@ try {
         $totalWeightGram += ((int)$ci['weight_gram']) * $qty;
     }
 
-    $shippingCost        = mg_calculate_shipping_cost($courier, $totalWeightGram);
-    $shippingCourierCode = $courier['code'];
-    $shippingCourierName = $courier['name'];
-    $totalPrice          = $subtotal + $shippingCost;
+    // 3. Hitung ongkir di server (abaikan ongkir/total dari klien).
+    //    - Opsi RajaOngkir ("kurir:service"): panggil ulang API, cari layanan yang cocok.
+    //      Gagal / tidak ditemukan -> 409 (minta pelanggan memilih ulang), jangan diam-diam
+    //      beralih ke tarif simulasi dengan harga berbeda.
+    //    - Opsi simulasi (kode kurir biasa): pakai tabel couriers seperti Revisi 1.
+    $shippingService          = null;
+    $shippingEtd              = null;
+    $shippingSource           = 'simulasi';
+    $shippingDestinationId    = $destinationId > 0 ? $destinationId : null;
+    $shippingDestinationLabel = $destinationLabel !== '' ? $destinationLabel : null;
 
-    // 3 & 4 & 5. Buat order_code unik (maks 5 percobaan) dan INSERT orders
+    if ($isRajaOngkirOption) {
+        $calc = mg_ro_calculate_cost($destinationId, max(1, $totalWeightGram));
+        if (!$calc['ok'] || empty($calc['data'])) {
+            $conn->rollback();
+            $inTransaction = false;
+            sendError(
+                'Ongkir RajaOngkir tidak dapat dihitung ulang. Silakan pilih ulang kurir pengiriman.',
+                ['shipping' => 'recalculate_failed', 'reason' => $calc['error']],
+                409
+            );
+        }
+        $matched = mg_ro_find_option($calc['data'], $courierCodeRaw);
+        if ($matched === null) {
+            $conn->rollback();
+            $inTransaction = false;
+            sendError(
+                'Layanan kurir yang dipilih tidak lagi tersedia. Silakan pilih ulang kurir pengiriman.',
+                ['shipping' => 'service_not_found'],
+                409
+            );
+        }
+        $shippingCost        = (int)$matched['cost'];
+        $shippingCourierCode = $matched['code'];
+        $shippingCourierName = $matched['name'];
+        $shippingService     = $matched['service'];
+        $shippingEtd         = $matched['etd'] !== '' ? $matched['etd'] : null;
+        $shippingSource      = 'rajaongkir';
+    } else {
+        $shippingCost        = mg_calculate_shipping_cost($courier, $totalWeightGram);
+        $shippingCourierCode = $courier['code'];
+        $shippingCourierName = $courier['name'];
+    }
+
+    $totalPrice = $subtotal + $shippingCost;
+
+    // 4 & 5. Buat order_code unik (maks 5 percobaan) dan INSERT orders
     $status      = 'menunggu_pembayaran';
     $maxAttempts = 5;
     for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
@@ -137,12 +212,13 @@ try {
             $stmt = $conn->prepare(
                 'INSERT INTO orders
                  (order_code, user_id, total_price, subtotal, shipping_cost,
-                  shipping_courier_code, shipping_courier_name, total_weight_gram,
-                  payment_method, status, recipient_name, recipient_phone, shipping_address)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                  shipping_courier_code, shipping_courier_name, shipping_service, shipping_etd,
+                  shipping_source, shipping_destination_id, shipping_destination_label,
+                  total_weight_gram, payment_method, status, recipient_name, recipient_phone, shipping_address)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->bind_param(
-                'siiiississsss',
+                'siiiisssssisssssss',
                 $orderCode,
                 $userId,
                 $totalPrice,
@@ -150,6 +226,11 @@ try {
                 $shippingCost,
                 $shippingCourierCode,
                 $shippingCourierName,
+                $shippingService,
+                $shippingEtd,
+                $shippingSource,
+                $shippingDestinationId,
+                $shippingDestinationLabel,
                 $totalWeightGram,
                 $paymentMethod,
                 $status,

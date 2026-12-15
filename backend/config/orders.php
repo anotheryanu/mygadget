@@ -98,7 +98,9 @@ if (!function_exists('mg_fetch_order_detail')) {
         $stmt = $conn->prepare(
             'SELECT id, order_code, status, payment_method, paid_via, midtrans_order_id,
                     total_price, subtotal, shipping_cost, shipping_courier_code,
-                    shipping_courier_name, total_weight_gram, tracking_number, shipped_at,
+                    shipping_courier_name, shipping_service, shipping_etd, shipping_source,
+                    shipping_destination_id, shipping_destination_label,
+                    total_weight_gram, tracking_number, shipped_at,
                     recipient_name, recipient_phone, shipping_address, paid_at, created_at, updated_at
              FROM orders
              WHERE id = ?
@@ -180,6 +182,11 @@ if (!function_exists('mg_fetch_order_detail')) {
             'shipping_cost'         => (int)$order['shipping_cost'],
             'shipping_courier_code' => $order['shipping_courier_code'],
             'shipping_courier_name' => $order['shipping_courier_name'],
+            'shipping_service'      => $order['shipping_service'],
+            'shipping_etd'          => $order['shipping_etd'],
+            'shipping_source'       => $order['shipping_source'],
+            'shipping_destination_id'    => $order['shipping_destination_id'] !== null ? (int)$order['shipping_destination_id'] : null,
+            'shipping_destination_label' => $order['shipping_destination_label'],
             'total_weight_gram'     => (int)$order['total_weight_gram'],
             'total_price'           => (int)$order['total_price'],
             'total_items'           => $totalItems,

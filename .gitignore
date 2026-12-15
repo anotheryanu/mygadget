@@ -12,3 +12,4 @@ backend/uploads/
 backend/config/database.php
 backend/config/jwt.php
 backend/config/midtrans.php
+backend/config/rajaongkir.php
