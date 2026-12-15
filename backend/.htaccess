@@ -1,0 +1,24 @@
+php_flag display_errors Off
+php_value error_reporting "E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED"
+DirectorySlash Off
+Options -Indexes
+
+RewriteEngine On
+
+# 1. Blokir akses HTTP langsung ke config/, dotfile, dan file backup/sensitif (termasuk .htaccess.bak)
+RewriteRule ^config(/|$) - [F,L,NC]
+RewriteRule (^|/)\. - [F,L]
+RewriteRule \.(bak|sql|env|log|ini|sh)$ - [F,L,NC]
+
+# 2. Blokir akses / eksekusi file skrip di dalam folder uploads/ (termasuk pola double-extension)
+RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar|inc|pl|py|jsp|asp|sh|cgi)(\.|$) - [F,L,NC]
+
+# 3. Blokir akses langsung ke handler PHP di bawah api/ (seluruh API wajib lewat index.php)
+RewriteRule ^api/.*\.php$ - [F,L,NC]
+
+# 4. Izinkan akses file statis yang sah (mis. gambar di uploads/products/)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# 5. Arahkan seluruh endpoint REST API ke front-controller index.php
+RewriteRule ^ index.php [QSA,L]

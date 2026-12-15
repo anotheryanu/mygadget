@@ -1,0 +1,11 @@
+# Salin file ini ke uploads/.htaccess pada server Apache produksi/lokal
+# untuk mencegah directory listing dan eksekusi skrip di direktori uploads/.
+Options -Indexes
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php[0-9]?|phtml|phar|inc|pl|py|jsp|asp|sh|cgi)$">
+    Require all denied
+</FilesMatch>

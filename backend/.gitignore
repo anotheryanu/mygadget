@@ -1,0 +1,16 @@
+# File sensitif, cadangan, dan cache
+*.sql
+!migrations/*.sql
+*.env
+.env
+.env.*
+*.log
+*.bak
+__pycache__/
+
+# Konfigurasi rahasia dan folder upload
+uploads/
+config/database.php
+config/jwt.php
+config/midtrans.php
+config/rajaongkir.php
